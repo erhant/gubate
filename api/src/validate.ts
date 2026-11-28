@@ -11,13 +11,22 @@ const url = (v: unknown): string => {
   return s.startsWith("/") || s.startsWith("https://") ? s : ""
 }
 
+/**
+ * A painting without a name has an empty title. New uploads used to be named "Adsız", which then had
+ * to be deleted by hand for every painting, so that old placeholder is read as "no name" as well.
+ */
+const title = (v: unknown): string => {
+  const t = str(v, 120)
+  return t.trim() === "Adsız" ? "" : t
+}
+
 function painting(v: any): Painting | null {
   if (!v || typeof v !== "object" || !ID.test(v.id)) return null
   const pal = Array.isArray(v.palette) ? v.palette : []
   const images = v.images ?? {}
   const p: Painting = {
     id: v.id,
-    title: str(v.title, 120),
+    title: title(v.title),
     technique: str(v.technique, 120),
     widthCm: num(v.widthCm, 1, 1000),
     heightCm: num(v.heightCm, 1, 1000),
@@ -69,7 +78,7 @@ export function seriesOf(v: any, paintingIds: Set<string>): Series[] {
 export function upgradeStored(stored: any): SiteData {
   const { groups: _groups, ...rest } = stored
   const paintings = (Array.isArray(stored.paintings) ? stored.paintings : []).map(
-    ({ groupId: _groupId, ...p }: any) => p
+    ({ groupId: _groupId, ...p }: any) => ({ ...p, title: title(p.title) })
   )
   return { ...rest, paintings, series: seriesOf(stored, new Set(paintings.map((p: any) => p.id))) }
 }

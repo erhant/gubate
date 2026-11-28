@@ -686,6 +686,11 @@ input[type="checkbox"] {
   flex-wrap: wrap;
   gap: 12px;
 }
+.no-title {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--muted);
+}
 .new-group {
   align-items: flex-end;
 }

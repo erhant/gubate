@@ -33,8 +33,7 @@ async function loadSite(mode: "cached" | "pointer" | "fresh" = "cached"): Promis
 }
 
 /** A painting nobody has named yet is still being set up, so visitors do not see it. */
-const UNTITLED = "Adsız"
-const isPublic = (p: Painting) => !p.hidden && p.title.trim() !== "" && p.title.trim() !== UNTITLED
+const isPublic = (p: Painting) => !p.hidden && p.title.trim() !== ""
 
 const imageUrls = (p: Painting) => [p.images.small, p.images.medium, p.images.large]
 

@@ -273,9 +273,21 @@ function NumberField(props: { id: string; label: string; value: number | null; o
   )
 }
 
-const UNTITLED = "Adsız"
-/** matches the API: a painting without a real title is not shown to visitors */
-const isUntitled = (p: Painting) => p.title.trim() === "" || p.title.trim() === UNTITLED
+/** matches the API: a painting without a title is not shown to visitors */
+const isUntitled = (p: Painting) => p.title.trim() === ""
+/** what the lists show in place of a title that has not been written yet */
+const NO_TITLE = "(Henüz isimsiz)"
+const nameOf = (p: Painting) => p.title.trim() || NO_TITLE
+
+/** A painting's title in a list, or the placeholder in a quieter style. */
+function Title({ painting, prefix = "" }: { painting: Painting; prefix?: string }) {
+  return (
+    <strong className={isUntitled(painting) ? "no-title" : undefined}>
+      {prefix}
+      {nameOf(painting)}
+    </strong>
+  )
+}
 /** value of the "new series" entry in the series list; never a real series id */
 const NEW_SERIES = "__new__"
 
@@ -295,7 +307,7 @@ function addToSeries(doc: SiteData, seriesId: string, paintingId: string) {
   if (!series || !painting || series.paintingIds.includes(paintingId)) return
   leaveSeries(doc, paintingId)
   series.paintingIds.push(paintingId)
-  if (painting.title.trim() === "" || painting.title === UNTITLED) {
+  if (isUntitled(painting)) {
     painting.title = `${series.name} ${series.paintingIds.length}`
   }
 }
@@ -337,7 +349,7 @@ function useUpload({ onEdit, onUploaded, onError }: Omit<UploadProps, "site">) {
       }
       const painting: Painting = {
         id,
-        title: UNTITLED,
+        title: "",
         technique: "",
         widthCm: null,
         heightCm: null,
@@ -400,9 +412,9 @@ function Paintings(props: UploadProps & { update: Update }) {
           <li key={p.id} className="row">
             <img src={p.images.small} alt="" loading="lazy" decoding="async" />
             <div className="row-text">
-              <strong>{p.title || "Adsız"}</strong>
+              <Title painting={p} />
               <span className="row-badges">
-                {isUntitled(p) && <span className="badge quiet">Başlıksız · sitede görünmez</span>}
+                {isUntitled(p) && <span className="badge quiet">Sitede görünmez</span>}
                 {p.hidden && <span className="badge quiet">Gizli</span>}
                 {p.sold && <span className="badge">Satıldı</span>}
               </span>
@@ -411,7 +423,7 @@ function Paintings(props: UploadProps & { update: Update }) {
               <button
                 type="button"
                 className="icon"
-                aria-label={`${p.title} yukarı taşı`}
+                aria-label={`${nameOf(p)} yukarı taşı`}
                 disabled={i === 0}
                 onClick={() => update((d) => move(d.paintings, i, i - 1))}
               >
@@ -420,7 +432,7 @@ function Paintings(props: UploadProps & { update: Update }) {
               <button
                 type="button"
                 className="icon"
-                aria-label={`${p.title} aşağı taşı`}
+                aria-label={`${nameOf(p)} aşağı taşı`}
                 disabled={i === site.paintings.length - 1}
                 onClick={() => update((d) => move(d.paintings, i, i + 1))}
               >
@@ -508,7 +520,7 @@ function PaintingEditor({
         <Field
           id="p-title"
           label="Başlık"
-          hint={isUntitled(painting) ? "Başlığı olmayan resim sitede görünmez. Bir başlık yazın." : undefined}
+          hint={isUntitled(painting) ? "İsmi olmayan resim sitede görünmez." : undefined}
         >
           <input id="p-title" value={painting.title} onChange={(e) => set((p) => (p.title = e.target.value))} />
         </Field>
@@ -681,16 +693,14 @@ function Featured({ site, update }: { site: SiteData; update: Update }) {
             <li key={id} className="row">
               <img src={p.images.small} alt="" loading="lazy" decoding="async" />
               <div className="row-text">
-                <strong>
-                  {i + 1}. {p.title || UNTITLED}
-                </strong>
+                <Title painting={p} prefix={`${i + 1}. `} />
                 {(p.hidden || isUntitled(p)) && <span className="badge quiet">Sitede görünmez</span>}
               </div>
               <div className="row-actions">
                 <button
                   type="button"
                   className="icon"
-                  aria-label={`${p.title} yukarı taşı`}
+                  aria-label={`${nameOf(p)} yukarı taşı`}
                   disabled={i === 0}
                   onClick={() => update((d) => move(d.featured, i, i - 1))}
                 >
@@ -699,7 +709,7 @@ function Featured({ site, update }: { site: SiteData; update: Update }) {
                 <button
                   type="button"
                   className="icon"
-                  aria-label={`${p.title} aşağı taşı`}
+                  aria-label={`${nameOf(p)} aşağı taşı`}
                   disabled={i === site.featured.length - 1}
                   onClick={() => update((d) => move(d.featured, i, i + 1))}
                 >
@@ -748,7 +758,7 @@ function Featured({ site, update }: { site: SiteData; update: Update }) {
       </ul>
       {notShown > 0 && (
         <p className="muted small">
-          {notShown} resim burada listelenmiyor: gizli ya da başlıksız resimler sitede görünmediği için ana sayfaya
+          {notShown} resim burada listelenmiyor: gizli ya da isimsiz resimler sitede görünmediği için ana sayfaya
           eklenemez.
         </p>
       )}
@@ -780,7 +790,7 @@ function SeriesTab(props: UploadProps & { update: Update }) {
     <section className="stack">
       <p className="muted">
         Seri, kendi sırası olan bir resim dizisidir ve galeride ayrı bir başlık olarak görünür. Bir resim tek bir seride
-        olur. Seriye eklenen başlıksız resim seri adını ve sırasını alır (örnek: “Kuşlar 2”).
+        olur. Seriye eklenen isimsiz resim seri adını ve sırasını alır (örnek: “Kuşlar 2”).
       </p>
       {site.series.map((s) => {
         const others = site.paintings.filter((p) => !s.paintingIds.includes(p.id))
@@ -804,15 +814,13 @@ function SeriesTab(props: UploadProps & { update: Update }) {
                   <li key={id} className="row">
                     <img src={p.images.small} alt="" loading="lazy" decoding="async" />
                     <div className="row-text">
-                      <strong>
-                        {i + 1}. {p.title || UNTITLED}
-                      </strong>
+                      <Title painting={p} prefix={`${i + 1}. `} />
                     </div>
                     <div className="row-actions">
                       <button
                         type="button"
                         className="icon"
-                        aria-label={`${p.title} yukarı taşı`}
+                        aria-label={`${nameOf(p)} yukarı taşı`}
                         disabled={i === 0}
                         onClick={() => edit(s.id, (x) => move(x.paintingIds, i, i - 1))}
                       >
@@ -821,7 +829,7 @@ function SeriesTab(props: UploadProps & { update: Update }) {
                       <button
                         type="button"
                         className="icon"
-                        aria-label={`${p.title} aşağı taşı`}
+                        aria-label={`${nameOf(p)} aşağı taşı`}
                         disabled={i === s.paintingIds.length - 1}
                         onClick={() => edit(s.id, (x) => move(x.paintingIds, i, i + 1))}
                       >
@@ -852,7 +860,7 @@ function SeriesTab(props: UploadProps & { update: Update }) {
                   <option value="">Resim seçin…</option>
                   {others.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.title || UNTITLED}
+                      {nameOf(p)}
                     </option>
                   ))}
                 </select>
