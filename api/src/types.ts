@@ -32,6 +32,22 @@ export interface TimelineEntry {
   text: string
 }
 
+/** An exhibition announced on the home page. It is shown from the moment it is filled in until its last day. */
+export interface Exhibition {
+  /** empty = nothing to announce */
+  name: string
+  /** opening day, "YYYY-MM-DD" */
+  start: string
+  /** last day, "YYYY-MM-DD"; empty = a one-day event */
+  end: string
+  /** opening time, "HH:MM"; empty = not mentioned */
+  time: string
+  /** empty = the studio address */
+  place: string
+  /** a sentence of invitation; may be empty */
+  note: string
+}
+
 export interface SiteData {
   version: 1
   updatedAt: string
@@ -40,6 +56,7 @@ export interface SiteData {
   series: Series[]
   /** painting ids shown on the welcome page, in order */
   featured: string[]
+  exhibition: Exhibition
   about: {
     lead: string
     paragraphs: string[]

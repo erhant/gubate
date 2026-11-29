@@ -14,7 +14,7 @@ import type { SiteData } from "./types"
 const AdminApp = lazy(() => import("./admin/AdminApp"))
 
 const NAV = [
-  { key: "", label: "Karşılama" },
+  { key: "", label: "Ana sayfa" },
   { key: "galeri", label: "Galeri" },
   { key: "hakkinda", label: "Hakkında" },
   { key: "iletisim", label: "İletişim" },

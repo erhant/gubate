@@ -1,4 +1,5 @@
-import type { Painting, Series, SiteData, TimelineEntry } from "./types.js"
+import { seed } from "./seed.js"
+import type { Exhibition, Painting, Series, SiteData, TimelineEntry } from "./types.js"
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/
@@ -74,13 +75,34 @@ export function seriesOf(v: any, paintingIds: Set<string>): Series[] {
   return series
 }
 
+const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const matching = (v: unknown, pattern: RegExp): string => (typeof v === "string" && pattern.test(v) ? v : "")
+
+function exhibition(v: any): Exhibition {
+  return {
+    name: str(v?.name, 80),
+    start: matching(v?.start, DATE),
+    end: matching(v?.end, DATE),
+    time: matching(v?.time, TIME),
+    place: str(v?.place, 200),
+    note: str(v?.note, 400),
+  }
+}
+
 /** Brings a document read from storage to the current shape without otherwise changing it. */
 export function upgradeStored(stored: any): SiteData {
   const { groups: _groups, ...rest } = stored
   const paintings = (Array.isArray(stored.paintings) ? stored.paintings : []).map(
     ({ groupId: _groupId, ...p }: any) => ({ ...p, title: title(p.title) })
   )
-  return { ...rest, paintings, series: seriesOf(stored, new Set(paintings.map((p: any) => p.id))) }
+  return {
+    ...rest,
+    paintings,
+    series: seriesOf(stored, new Set(paintings.map((p: any) => p.id))),
+    // a document saved before exhibitions existed gets the one in the seed; once saved, the stored one counts
+    exhibition: stored.exhibition ? exhibition(stored.exhibition) : seed.exhibition,
+  }
 }
 
 /** Coerces untrusted input into a valid SiteData, or returns null if it is not even close. */
@@ -107,6 +129,7 @@ export function sanitizeSite(input: unknown): SiteData | null {
     featured: (Array.isArray(v.featured) ? v.featured : [])
       .filter((id: unknown) => typeof id === "string" && seen.has(id))
       .slice(0, 12),
+    exhibition: exhibition(v.exhibition),
     about: {
       lead: str(about.lead, 400),
       paragraphs: (Array.isArray(about.paragraphs) ? about.paragraphs : [])

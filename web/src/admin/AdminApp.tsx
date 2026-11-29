@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { admin, ApiError } from "../api"
+import { announced } from "../exhibition"
 import { InkPreview, setInk } from "../ink/InkBackground"
 import { href } from "../router"
-import type { Painting, Series, SiteData } from "../types"
+import type { Exhibition, Painting, Series, SiteData } from "../types"
 import { GalleryQr } from "./GalleryQr"
 import { ImageDecodeError, prepareImage, suggestFromUrl } from "./imageTools"
 
@@ -675,6 +676,55 @@ function PaintingEditor({
   )
 }
 
+/** The exhibition announced on the home page. */
+function ExhibitionPanel({ site, update }: { site: SiteData; update: Update }) {
+  const e = site.exhibition
+  const set = (change: (e: Exhibition) => void) => update((d) => change(d.exhibition))
+  const status = announced(e)
+    ? "Duyuru şu anda ana sayfada gösteriliyor."
+    : e.name.trim() && e.start
+      ? "Serginin son günü geçti; duyuru ana sayfada gösterilmiyor."
+      : "Serginin adı ve açılış tarihi yazılınca duyuru ana sayfada görünür."
+  return (
+    <div className="panel form">
+      <h2>Sergi duyurusu</h2>
+      <p className="muted small">
+        Ana sayfanın başında gösterilir ve son günden sonra kendiliğinden kalkar. Duyuruyu kaldırmak için serginin adını
+        silin.
+      </p>
+      <Field id="e-name" label="Serginin adı">
+        <input id="e-name" value={e.name} onChange={(ev) => set((x) => (x.name = ev.target.value))} />
+      </Field>
+      <div className="field-row">
+        <Field id="e-start" label="Açılış günü">
+          <input id="e-start" type="date" value={e.start} onChange={(ev) => set((x) => (x.start = ev.target.value))} />
+        </Field>
+        <Field id="e-end" label="Son gün">
+          <input
+            id="e-end"
+            type="date"
+            min={e.start || undefined}
+            value={e.end}
+            onChange={(ev) => set((x) => (x.end = ev.target.value))}
+          />
+        </Field>
+        <Field id="e-time" label="Açılış saati" hint="Boş bırakılabilir.">
+          <input id="e-time" type="time" value={e.time} onChange={(ev) => set((x) => (x.time = ev.target.value))} />
+        </Field>
+      </div>
+      <Field id="e-place" label="Yer" hint="Boş bırakırsanız atölye adresi gösterilir.">
+        <input id="e-place" value={e.place} onChange={(ev) => set((x) => (x.place = ev.target.value))} />
+      </Field>
+      <Field id="e-note" label="Davet yazısı" hint="Boş bırakılabilir.">
+        <textarea id="e-note" rows={2} value={e.note} onChange={(ev) => set((x) => (x.note = ev.target.value))} />
+      </Field>
+      <p className="muted small" role="status">
+        {status}
+      </p>
+    </div>
+  )
+}
+
 function Featured({ site, update }: { site: SiteData; update: Update }) {
   const byId = new Map(site.paintings.map((p) => [p.id, p]))
   // only paintings visitors can see are offered; the rest are counted so the list never just "runs out"
@@ -683,6 +733,8 @@ function Featured({ site, update }: { site: SiteData; update: Update }) {
   const notShown = site.paintings.length - eligible.length
   return (
     <section className="stack">
+      <ExhibitionPanel site={site} update={update} />
+      <h2>Resimler</h2>
       <p className="muted">Ana sayfada sırayla gösterilecek resimler. Beş resim önerilir.</p>
       {site.featured.length === 0 && <p className="muted">Ana sayfada henüz resim yok.</p>}
       <ul className="rows">

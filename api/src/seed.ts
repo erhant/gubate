@@ -12,6 +12,14 @@ export const seed: SiteData = {
     { id: "bocekler", name: "Böcekler", paintingIds: [] },
   ],
   featured: [],
+  exhibition: {
+    name: "İzler",
+    start: "2026-12-16",
+    end: "2027-01-16",
+    time: "12:00",
+    place: "",
+    note: "Sizleri de aramızda görmekten mutluluk duyarız.",
+  },
   about: {
     lead: "Gülçin Balta Tezcan emekli bir ressam ve sanat eğitimcisi. Bugün fırçasını sumi-e için kullanıyor.",
     paragraphs: [

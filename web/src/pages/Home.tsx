@@ -1,5 +1,7 @@
+import { announced, dates, opening } from "../exhibition"
 import { setInk } from "../ink/InkBackground"
 import { href } from "../router"
+import { ADDRESS } from "../site"
 import type { Painting, SiteData } from "../types"
 import { details, SoldBadge } from "./shared"
 
@@ -7,6 +9,9 @@ export function Home({ site }: { site: SiteData }) {
   const byId = new Map(site.paintings.map((p) => [p.id, p]))
   const featured = site.featured.map((id) => byId.get(id)).filter((p): p is Painting => !!p)
   const [hero, ...rest] = featured
+  // an exhibition takes over the heading until its last day; afterwards the page returns to its usual one
+  const show = announced(site.exhibition) ? site.exhibition : null
+  const opens = show ? opening(show) : ""
   const hover = (p: Painting) => ({
     onMouseEnter: () => setInk(p.palette),
     onMouseLeave: () => setInk(null),
@@ -18,8 +23,33 @@ export function Home({ site }: { site: SiteData }) {
     <div className="home">
       <section className="hero">
         <div className="hero-text">
-          <p className="eyebrow">Sumi-e · mürekkep resmi</p>
-          <h1>İzler</h1>
+          <p className="eyebrow">{show ? "Sergi" : "Sumi-e · mürekkep resmi"}</p>
+          <h1>
+            {show ? (
+              show.name
+            ) : (
+              <>
+                Bir dal, bir kuş, <em>gerisi boşluk.</em>
+              </>
+            )}
+          </h1>
+          {show && (
+            <div className="exhibition">
+              <p className="exhibition-dates">{dates(show)}</p>
+              {opens && <p>Açılış: {opens}</p>}
+              <p>
+                {show.place.trim() || ADDRESS}
+                {/* the map on the contact page shows the studio, so it is only offered for that address */}
+                {!show.place.trim() && (
+                  <>
+                    {" · "}
+                    <a href={href("iletisim")}>Haritada gör</a>
+                  </>
+                )}
+              </p>
+              {show.note.trim() && <p className="exhibition-note">{show.note}</p>}
+            </div>
+          )}
           <p className="lede">
             Gubate, ressam Gülçin Balta Tezcan tarafından mürekkep ve suluboya ile yapılan resimlerin evi. Her resim
             birkaç fırça darbesiyle başlar. Kâğıdın boş kalan yeri de resmin parçasıdır.

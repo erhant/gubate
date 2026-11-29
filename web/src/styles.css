@@ -303,6 +303,22 @@ p {
 h1 em {
   font-style: italic;
 }
+/* the exhibition announcement under the heading of the home page */
+.exhibition {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 16px;
+  border-left: 2px solid var(--seal);
+}
+.exhibition-dates {
+  font-family: var(--display);
+  font-size: 1.35rem;
+}
+.exhibition-note {
+  font-style: italic;
+  color: var(--ink-soft);
+}
 .lede {
   font-size: 1.05rem;
   color: var(--ink-soft);
