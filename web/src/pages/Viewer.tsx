@@ -98,7 +98,7 @@ export function Viewer({ site, id }: { site: SiteData; id: string }) {
               {s.name} serisi · {s.paintingIds.indexOf(painting.id) + 1} / {s.paintingIds.length}
             </a>
           ))}
-        <SoldBadge painting={painting} />
+        <SoldBadge painting={painting} site={site} />
       </div>
     </div>
   )

@@ -676,6 +676,49 @@ function PaintingEditor({
   )
 }
 
+const two = (n: number) => String(n).padStart(2, "0")
+const HOURS = Array.from({ length: 24 }, (_, h) => two(h))
+const MINUTES = Array.from({ length: 12 }, (_, m) => two(m * 5))
+
+/**
+ * A time of day as two lists, hour and minute, always on the 24-hour clock. The browser's own
+ * time box follows the language of the device and may show AM and PM. "" means no time.
+ */
+function TimeField(props: { id: string; label: string; value: string; onValue: (v: string) => void }) {
+  const [hour = "", minute = "00"] = props.value ? props.value.split(":") : []
+  // a minute that is not a multiple of five (typed in an earlier version) stays selectable
+  const minutes = MINUTES.includes(minute) ? MINUTES : [...MINUTES, minute].sort()
+  return (
+    <div className="field">
+      <label htmlFor={props.id}>{props.label}</label>
+      <div className="time">
+        <select
+          id={props.id}
+          value={hour}
+          onChange={(e) => props.onValue(e.target.value ? `${e.target.value}:${minute}` : "")}
+        >
+          <option value="">Yok</option>
+          {HOURS.map((h) => (
+            <option key={h}>{h}</option>
+          ))}
+        </select>
+        <span aria-hidden="true">:</span>
+        <select
+          aria-label={`${props.label}: dakika`}
+          value={minute}
+          disabled={!hour}
+          onChange={(e) => props.onValue(`${hour}:${e.target.value}`)}
+        >
+          {minutes.map((m) => (
+            <option key={m}>{m}</option>
+          ))}
+        </select>
+      </div>
+      <p className="muted small">Saat belirtmemek için “Yok” seçin.</p>
+    </div>
+  )
+}
+
 /** The exhibition announced on the home page. */
 function ExhibitionPanel({ site, update }: { site: SiteData; update: Update }) {
   const e = site.exhibition
@@ -708,9 +751,7 @@ function ExhibitionPanel({ site, update }: { site: SiteData; update: Update }) {
             onChange={(ev) => set((x) => (x.end = ev.target.value))}
           />
         </Field>
-        <Field id="e-time" label="Açılış saati" hint="Boş bırakılabilir.">
-          <input id="e-time" type="time" value={e.time} onChange={(ev) => set((x) => (x.time = ev.target.value))} />
-        </Field>
+        <TimeField id="e-time" label="Açılış saati" value={e.time} onValue={(v) => set((x) => (x.time = v))} />
       </div>
       <Field id="e-place" label="Yer" hint="Boş bırakırsanız atölye adresi gösterilir.">
         <input id="e-place" value={e.place} onChange={(ev) => set((x) => (x.place = ev.target.value))} />
@@ -1026,6 +1067,22 @@ function Texts({ site, update }: { site: SiteData; update: Update }) {
         >
           + Satır ekle
         </button>
+      </div>
+
+      <div className="panel form">
+        <h2>Satılan resimler</h2>
+        <Field
+          id="t-sold"
+          label="Satılan resmin üzerindeki yazı"
+          hint="Ziyaretçiler satılan resimlerde bu yazıyı görür. Boş bırakırsanız “Yeni Evinde” yazılır."
+        >
+          <input
+            id="t-sold"
+            maxLength={40}
+            value={site.soldLabel}
+            onChange={(e) => update((d) => (d.soldLabel = e.target.value))}
+          />
+        </Field>
       </div>
 
       <div className="panel form">

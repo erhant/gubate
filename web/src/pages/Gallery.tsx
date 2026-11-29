@@ -178,7 +178,7 @@ export function Gallery({ site, filter }: { site: SiteData; filter: GalleryFilte
                 />
                 <span className="tile-title">{p.title}</span>
                 <span className="muted small">{details(p)}</span>
-                <SoldBadge painting={p} />
+                <SoldBadge painting={p} site={site} />
               </a>
             ))}
           </div>

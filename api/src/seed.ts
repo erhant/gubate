@@ -20,6 +20,7 @@ export const seed: SiteData = {
     place: "",
     note: "Sizleri de aramızda görmekten mutluluk duyarız.",
   },
+  soldLabel: "Yeni Evinde",
   about: {
     lead: "Gülçin Balta Tezcan emekli bir ressam ve sanat eğitimcisi. Bugün fırçasını sumi-e için kullanıyor.",
     paragraphs: [

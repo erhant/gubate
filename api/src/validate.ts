@@ -90,6 +90,9 @@ function exhibition(v: any): Exhibition {
   }
 }
 
+/** A sold painting always carries some label, so an empty one falls back to the one in the seed. */
+const soldLabel = (v: unknown): string => str(v, 40).trim() || seed.soldLabel
+
 /** Brings a document read from storage to the current shape without otherwise changing it. */
 export function upgradeStored(stored: any): SiteData {
   const { groups: _groups, ...rest } = stored
@@ -102,6 +105,7 @@ export function upgradeStored(stored: any): SiteData {
     series: seriesOf(stored, new Set(paintings.map((p: any) => p.id))),
     // a document saved before exhibitions existed gets the one in the seed; once saved, the stored one counts
     exhibition: stored.exhibition ? exhibition(stored.exhibition) : seed.exhibition,
+    soldLabel: soldLabel(stored.soldLabel),
   }
 }
 
@@ -130,6 +134,7 @@ export function sanitizeSite(input: unknown): SiteData | null {
       .filter((id: unknown) => typeof id === "string" && seen.has(id))
       .slice(0, 12),
     exhibition: exhibition(v.exhibition),
+    soldLabel: soldLabel(v.soldLabel),
     about: {
       lead: str(about.lead, 400),
       paragraphs: (Array.isArray(about.paragraphs) ? about.paragraphs : [])

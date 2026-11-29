@@ -1,4 +1,4 @@
-import type { Painting } from "../types"
+import type { Painting, SiteData } from "../types"
 
 /** "Suluboya · 34 × 45 cm · 2021", skipping whatever has not been filled in. */
 export function details(p: Painting): string {
@@ -20,6 +20,7 @@ export function srcSet(p: Painting): string {
     .join(", ")
 }
 
-export function SoldBadge({ painting }: { painting: Painting }) {
-  return painting.sold ? <span className="badge">Satıldı</span> : null
+/** The mark on a sold painting. Its wording comes from the admin panel. */
+export function SoldBadge({ painting, site }: { painting: Painting; site: SiteData }) {
+  return painting.sold ? <span className="badge">{site.soldLabel || "Yeni Evinde"}</span> : null
 }

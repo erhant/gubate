@@ -90,7 +90,7 @@ export function Home({ site }: { site: SiteData }) {
             </p>
             <h2>{p.title}</h2>
             <p className="muted">{details(p)}</p>
-            <SoldBadge painting={p} />
+            <SoldBadge painting={p} site={site} />
           </div>
         </section>
       ))}
