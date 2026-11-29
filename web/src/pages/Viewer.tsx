@@ -2,7 +2,7 @@ import { useEffect } from "react"
 import { setInk } from "../ink/InkBackground"
 import { go, href } from "../router"
 import type { Painting, SiteData } from "../types"
-import { details, SoldBadge, srcSet } from "./shared"
+import { details, SeriesLine, SoldBadge, srcSet } from "./shared"
 
 /** The painting may be 78% of the window tall; this is the width that goes with that height. */
 const widthAtFullHeight = (p: Painting) => `${(78 * p.aspect).toFixed(1)}vh`
@@ -16,12 +16,26 @@ function preload(p: Painting) {
   img.srcset = srcSet(p)
 }
 
-export function Viewer({ site, id }: { site: SiteData; id: string }) {
-  const index = site.paintings.findIndex((p) => p.id === id)
-  const painting = site.paintings[index]
-  const count = site.paintings.length
-  const prev = site.paintings[(index + count - 1) % count]
-  const next = site.paintings[(index + 1) % count]
+/**
+ * One painting. Opened from a series (`seriesId`), "Önceki" and "Sonraki" go through that series
+ * in its own order and the way back leads to it; otherwise they go through the whole gallery.
+ */
+export function Viewer({ site, id, seriesId }: { site: SiteData; id: string; seriesId?: string }) {
+  const byId = new Map(site.paintings.map((p) => [p.id, p]))
+  // a series that does not exist, or does not hold this painting, is ignored
+  const series = site.series.find((s) => s.id === seriesId && s.paintingIds.includes(id))
+  const list = series
+    ? series.paintingIds.map((pid) => byId.get(pid)).filter((p): p is Painting => !!p)
+    : site.paintings
+  const index = list.findIndex((p) => p.id === id)
+  const painting = list[index]
+  const count = list.length
+  const prev = list[(index + count - 1) % count]
+  const next = list[(index + 1) % count]
+  /** the address of a painting within what is being browsed, or of the list itself */
+  const to = (p?: Painting): string[] =>
+    series ? ["seri", series.id, ...(p ? [p.id] : [])] : ["galeri", ...(p ? [p.id] : [])]
+  const back = to().join("/")
 
   useEffect(() => {
     if (painting) setInk(painting.palette)
@@ -29,13 +43,14 @@ export function Viewer({ site, id }: { site: SiteData; id: string }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft" && prev) go("galeri", prev.id)
-      if (e.key === "ArrowRight" && next) go("galeri", next.id)
-      if (e.key === "Escape") go("galeri")
+      if (e.key === "ArrowLeft" && prev) go(...to(prev))
+      if (e.key === "ArrowRight" && next) go(...to(next))
+      if (e.key === "Escape") go(...to())
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [prev, next])
+    // `back` stands for the series (or the gallery) that `to` leads through
+  }, [prev, next, back])
 
   if (!painting) {
     return (
@@ -51,17 +66,17 @@ export function Viewer({ site, id }: { site: SiteData; id: string }) {
   return (
     <div className="viewer">
       <div className="viewer-bar">
-        <a className="button paper" href={href("galeri")}>
-          Galeriye dön
+        <a className="button paper" href={href(...to())}>
+          {series ? "Seriye dön" : "Galeriye dön"}
         </a>
         <div className="actions">
           {prev && count > 1 && (
-            <a className="button paper" href={href("galeri", prev.id)}>
+            <a className="button paper" href={href(...to(prev))}>
               Önceki
             </a>
           )}
           {next && count > 1 && (
-            <a className="button paper" href={href("galeri", next.id)}>
+            <a className="button paper" href={href(...to(next))}>
               Sonraki
             </a>
           )}
@@ -91,13 +106,7 @@ export function Viewer({ site, id }: { site: SiteData; id: string }) {
       <div className="plate">
         <h1>{painting.title}</h1>
         <p className="muted">{details(painting)}</p>
-        {site.series
-          .filter((s) => s.paintingIds.includes(painting.id))
-          .map((s) => (
-            <a key={s.id} className="series-line" href={href("seri", s.id)}>
-              {s.name} serisi · {s.paintingIds.indexOf(painting.id) + 1} / {s.paintingIds.length}
-            </a>
-          ))}
+        <SeriesLine painting={painting} site={site} position />
         <SoldBadge painting={painting} site={site} />
       </div>
     </div>

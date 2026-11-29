@@ -3,7 +3,7 @@ import { setInk } from "../ink/InkBackground"
 import { href } from "../router"
 import { ADDRESS } from "../site"
 import type { Painting, SiteData } from "../types"
-import { details, SoldBadge } from "./shared"
+import { details, SeriesLine, SoldBadge } from "./shared"
 
 export function Home({ site }: { site: SiteData }) {
   const byId = new Map(site.paintings.map((p) => [p.id, p]))
@@ -64,12 +64,22 @@ export function Home({ site }: { site: SiteData }) {
           </div>
         </div>
         {hero && (
-          <a className="work hero-work" href={href("galeri", hero.id)} {...hover(hero)}>
-            <img src={hero.images.medium} alt={hero.title} fetchPriority="high" style={{ aspectRatio: hero.aspect }} />
-            <span className="caption">
-              1 / {featured.length} · {hero.title}
-            </span>
-          </a>
+          <div className="hero-work">
+            <a className="work" href={href("galeri", hero.id)} {...hover(hero)}>
+              <img
+                src={hero.images.medium}
+                alt={hero.title}
+                fetchPriority="high"
+                style={{ aspectRatio: hero.aspect }}
+              />
+            </a>
+            <div className="work-text">
+              <h2>{hero.title}</h2>
+              <p className="muted">{details(hero)}</p>
+              <SeriesLine painting={hero} site={site} />
+              <SoldBadge painting={hero} site={site} />
+            </div>
+          </div>
         )}
       </section>
 
@@ -85,11 +95,9 @@ export function Home({ site }: { site: SiteData }) {
             />
           </a>
           <div className="feature-text">
-            <p className="count">
-              {i + 2} / {featured.length}
-            </p>
             <h2>{p.title}</h2>
             <p className="muted">{details(p)}</p>
+            <SeriesLine painting={p} site={site} />
             <SoldBadge painting={p} site={site} />
           </div>
         </section>

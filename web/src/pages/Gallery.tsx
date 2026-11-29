@@ -163,7 +163,8 @@ export function Gallery({ site, filter }: { site: SiteData; filter: GalleryFilte
               <a
                 key={p.id}
                 className="work tile"
-                href={href("galeri", p.id)}
+                // opened from a series, a painting keeps that series for "Önceki" and "Sonraki"
+                href={current ? href("seri", current.id, p.id) : href("galeri", p.id)}
                 onMouseEnter={() => setInk(p.palette)}
                 onMouseLeave={() => setInk(null)}
                 onFocus={() => setInk(p.palette)}

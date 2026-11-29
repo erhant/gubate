@@ -28,6 +28,9 @@ export function App() {
   const isAdmin = page === "yonetim"
   // a series view is part of the gallery as far as the menu is concerned ("grup" is the old address)
   const section = page === "grup" || page === "seri" ? "galeri" : page
+  // #/seri/<series> is the series; #/seri/<series>/<painting> is one painting, viewed as part of it
+  const inSeries = (page === "grup" || page === "seri") && !!route[1]
+  const viewing = (page === "galeri" && !!route[1]) || (inSeries && !!route[2])
 
   useEffect(() => {
     if (isAdmin) return
@@ -36,8 +39,8 @@ export function App() {
 
   // leaving a painting or the gallery returns the wash to its resting colours
   useEffect(() => {
-    if (!(page === "galeri" && route[1])) setInk(null)
-  }, [page, route])
+    if (!viewing) setInk(null)
+  }, [viewing, route])
 
   return (
     <>
@@ -70,8 +73,8 @@ export function App() {
             {!site && !failed && <p className="status">Yükleniyor…</p>}
             {site && page === "" && <Home site={site} />}
             {site && page === "galeri" && !route[1] && <Gallery site={site} filter={{ kind: "all" }} />}
-            {site && page === "grup" && route[1] && <Gallery site={site} filter={{ kind: "series", id: route[1] }} />}
-            {site && page === "seri" && route[1] && <Gallery site={site} filter={{ kind: "series", id: route[1] }} />}
+            {site && inSeries && !route[2] && <Gallery site={site} filter={{ kind: "series", id: route[1]! }} />}
+            {site && inSeries && route[2] && <Viewer site={site} id={route[2]} seriesId={route[1]} />}
             {site && page === "galeri" && route[1] && <Viewer site={site} id={route[1]} />}
             {site && page === "hakkinda" && <About site={site} />}
             {site && page === "iletisim" && <Contact site={site} />}

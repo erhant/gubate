@@ -1,3 +1,4 @@
+import { href } from "../router"
 import type { Painting, SiteData } from "../types"
 
 /** "Suluboya · 34 × 45 cm · 2021", skipping whatever has not been filled in. */
@@ -18,6 +19,21 @@ export function srcSet(p: Painting): string {
   return (["small", "medium", "large"] as const)
     .map((size) => `${p.images[size]} ${Math.round(LONG_SIDE[size] * Math.min(1, p.aspect))}w`)
     .join(", ")
+}
+
+/**
+ * The series a painting belongs to, as a link to that series. With `position` it also says
+ * which one of the series it is ("Kuşlar serisi · 2 / 5"). Nothing for a painting in no series.
+ */
+export function SeriesLine({ painting, site, position }: { painting: Painting; site: SiteData; position?: boolean }) {
+  const series = site.series.find((s) => s.paintingIds.includes(painting.id))
+  if (!series) return null
+  return (
+    <a className="series-line" href={href("seri", series.id)}>
+      {series.name} serisi
+      {position && ` · ${series.paintingIds.indexOf(painting.id) + 1} / ${series.paintingIds.length}`}
+    </a>
+  )
 }
 
 /** The mark on a sold painting. Its wording comes from the admin panel. */

@@ -284,6 +284,20 @@ p {
 }
 .hero-work {
   flex: 1 1 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+/* title, details and series under the first painting of the home page */
+.work-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.work-text h2 {
+  font-size: 1.5rem;
 }
 .eyebrow {
   font-size: 0.8rem;
@@ -330,11 +344,6 @@ h1 em {
 .work:hover img {
   transform: scale(1.015);
 }
-.caption {
-  font-size: 0.8rem;
-  color: var(--muted);
-  letter-spacing: 0.04em;
-}
 .feature {
   display: flex;
   flex-wrap: wrap;
@@ -358,13 +367,8 @@ h1 em {
   min-width: 0;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 12px;
-}
-.count {
-  font-size: 0.8rem;
-  letter-spacing: 0.18em;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---- gallery */
@@ -467,8 +471,13 @@ a.chip {
   display: none;
 }
 .series-line {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
+  font-weight: 500;
   color: var(--seal);
+  text-decoration: none;
+}
+.series-line:hover {
+  text-decoration: underline;
 }
 .tile-title {
   font-family: var(--display);
