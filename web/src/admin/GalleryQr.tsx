@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { qrCode } from "../qr"
+import { SEAL_OUTLINE, SEAL_SIZE } from "../Seal"
 import { SITE_URL } from "../site"
 
 const URL = `${SITE_URL}/#/galeri`
@@ -9,7 +10,17 @@ const QUIET = 4
 const FRAME = 1
 const SEAL = "#b3261e"
 
-/** The code as a PNG, large enough to print, inside a frame in the red of the seal. */
+/**
+ * Modules cleared in the middle for the seal, per side. The code is made at the strongest error
+ * correction level, which can lose close to a third of itself; this takes well under a tenth.
+ * Odd, so that it sits on whole modules of a code whose side is always odd.
+ */
+const markSide = (size: number) => {
+  const side = Math.round(size * 0.27)
+  return side % 2 ? side : side - 1
+}
+
+/** The code as a PNG, large enough to print, with her seal in the middle and a frame in its red. */
 function picture(modules: boolean[][]): string {
   const inset = QUIET + FRAME
   const count = modules.length + inset * 2
@@ -30,6 +41,19 @@ function picture(modules: boolean[][]): string {
       if (dark) ctx.fillRect((x + inset) * px, (y + inset) * px, px, px)
     })
   )
+  // her seal in the middle, on a white square that covers whole modules
+  const side = markSide(modules.length)
+  const from = (inset + (modules.length - side) / 2) * px
+  ctx.fillStyle = "#fff"
+  ctx.fillRect(from, from, side * px, side * px)
+  const padding = px * 0.6
+  const scale = (side * px - padding * 2) / SEAL_SIZE
+  ctx.save()
+  ctx.translate(from + padding, from + padding)
+  ctx.scale(scale, scale)
+  ctx.fillStyle = SEAL
+  ctx.fill(new Path2D(SEAL_OUTLINE), "evenodd")
+  ctx.restore()
   return canvas.toDataURL("image/png")
 }
 

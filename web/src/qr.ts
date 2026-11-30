@@ -1,10 +1,14 @@
-// A small QR code encoder: byte mode, error correction level M, versions 1 to 10.
-// That holds up to 213 bytes, far more than any address on this site. Written here so the site
+// A small QR code encoder: byte mode, error correction level H, versions 1 to 10.
+// That holds up to 119 bytes, far more than any address on this site. Written here so the site
 // needs no extra package. The method follows the QR Code standard (ISO/IEC 18004).
 
-/** Error correction bytes per block and number of blocks, by version, for level M. */
-const ECC_PER_BLOCK = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26]
-const BLOCKS = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5]
+/**
+ * Error correction bytes per block and number of blocks, by version, for level H: the strongest
+ * level, which still reads with close to a third of the code covered. That leaves room for a mark
+ * in the middle.
+ */
+const ECC_PER_BLOCK = [0, 17, 28, 22, 16, 22, 28, 26, 26, 24, 28]
+const BLOCKS = [0, 1, 1, 2, 4, 4, 4, 5, 6, 8, 8]
 const MAX_VERSION = 10
 
 /** How many modules of a symbol are left for data and error correction. */
@@ -210,7 +214,7 @@ export function qrCode(text: string): boolean[][] {
   }
   /** Error correction level and mask number, written twice around the finder patterns. */
   const format = (mask: number) => {
-    const data = mask // level M is 00, so only the mask number remains
+    const data = (0b10 << 3) | mask // 10 is level H
     let rem = data
     for (let i = 0; i < 10; ++i) rem = (rem << 1) ^ ((rem >>> 9) * 0x537)
     const bits = ((data << 10) | rem) ^ 0x5412
