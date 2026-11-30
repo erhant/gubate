@@ -5,6 +5,7 @@ import type { SiteData } from "./types.js"
 export const seed: SiteData = {
   version: 1,
   updatedAt: "2026-11-26T00:00:00.000Z",
+  rev: 0,
   paintings: [],
   series: [
     { id: "kuslar", name: "Kuşlar", paintingIds: [] },

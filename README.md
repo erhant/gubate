@@ -30,9 +30,14 @@ admin panel, the site shows the seed data in `api/src/seed.ts`.
 With a Blob store connected, the API keeps the site document and the images there. Nothing else is
 stored anywhere, so a backup is a copy of that store.
 
-Every save writes the document twice: to `data/site.json`, which visitors read, and to a new file
-under `data/versions/`. The admin panel reads the newest version file, because a file overwritten in
-place can be served stale for up to a minute. The last 10 versions are kept and double as backups.
+Every save writes the document twice: to `data/site.json`, which visitors read, and to a new numbered
+file under `data/rev/` (`site-00000042.json`). A file overwritten in place can be served stale for up
+to a minute, so the admin panel starts from the number in `data/site.json` and asks for the following
+numbers by name until one is missing. The last 60 numbered files are kept and double as backups.
+
+This is built around the Blob allowance. Uploading and listing are "advanced operations" (2,000 a
+month on the Hobby plan); looking a file up by name is not. Nothing in the API lists the store. A save
+costs 2 advanced operations and a new painting 5 (three image sizes, then one save).
 
 ## Data model
 

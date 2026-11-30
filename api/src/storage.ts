@@ -12,6 +12,10 @@ export interface Storage {
    * panel needs that: it checks for conflicting edits against what it reads here.
    */
   readSite(fresh?: boolean): Promise<SiteData | null>
+  /**
+   * Stores the document as save number `data.rev`. Throws StaleWriteError if a save with that
+   * number already exists, which means somebody else saved in the meantime.
+   */
   writeSite(data: SiteData): Promise<void>
   /** stores an image and returns its public URL */
   putImage(name: string, body: ArrayBuffer, contentType: string): Promise<string>
@@ -32,58 +36,74 @@ export function safeName(name: string): string | null {
   return SAFE_NAME.test(n) ? n : null
 }
 
-// Every save is also written under its own never-reused name. A file that is overwritten in place
-// (the pointer, data/site.json) can be served from cache for up to a minute after a write, so
-// reading it back right after saving returns the previous document. A version file has a unique
-// address and is never stale. The last few versions also serve as backups.
-const VERSIONS = "data/versions/"
-const KEEP_VERSIONS = 10
-const versionPath = (updatedAt: string) => `${VERSIONS}site-${updatedAt.replace(/[^0-9TZ]/g, "-")}.json`
+/** Somebody else saved first: the save number this write wanted is already taken. */
+export class StaleWriteError extends Error {}
+
+// Every save is written twice: under its own numbered name, which is never reused, and over the
+// pointer (data/site.json) that visitors read. A file that is overwritten in place can be served
+// from cache for up to a minute after a write, so the pointer alone cannot tell what the latest
+// save is. A numbered file has a unique address and is never stale.
+//
+// Uploading and listing count against a small monthly allowance ("advanced operations"), while
+// looking a file up by name does not. So nothing here lists the store: the latest save is found by
+// starting at the number the pointer knows and asking for the next ones by name until one is missing.
+const REVISIONS = "data/rev/"
+// The walk forward from a lagging pointer needs every save made since that pointer was written, so
+// far more are kept than anyone can make in the minute the pointer may lag.
+const KEEP_REVISIONS = 60
+/** how far past the pointer the latest save is looked for */
+const MAX_AHEAD = 60
+const revisionPath = (rev: number) => `${REVISIONS}site-${String(rev).padStart(8, "0")}.json`
 
 function blobStorage(): Storage {
   // imported lazily so local development does not need Blob credentials
   const sdk = () => import("@vercel/blob")
-  // version files seen by the last fresh read or write, oldest first; used to prune without listing again
-  let known: { pathname: string; url: string }[] = []
 
-  const readPointer = async (): Promise<SiteData | null> => {
+  /** The address of a file by its name, or null if there is no such file. */
+  const find = async (pathname: string, bust = false): Promise<string | null> => {
     const { head, BlobNotFoundError } = await sdk()
     try {
-      const meta = await head(SITE_PATH)
-      const res = await fetch(`${meta.url}?v=${encodeURIComponent(meta.etag ?? Date.now())}`, { cache: "no-store" })
-      return res.ok ? ((await res.json()) as SiteData) : null
+      const meta = await head(pathname)
+      // for a file that is overwritten in place: a new address for every new content
+      return bust ? `${meta.url}?v=${encodeURIComponent(meta.etag ?? Date.now())}` : meta.url
     } catch (e) {
       if (e instanceof BlobNotFoundError) return null
       throw e
     }
   }
+  const fetchJson = async (url: string): Promise<SiteData | null> => {
+    const res = await fetch(url, { cache: "no-store" })
+    return res.ok ? ((await res.json()) as SiteData) : null
+  }
 
   return {
     kind: "blob",
     async readSite(fresh = false) {
-      if (fresh) {
-        const { list } = await sdk()
-        const { blobs } = await list({ prefix: VERSIONS })
-        known = blobs
-          .map((b) => ({ pathname: b.pathname, url: b.url }))
-          .sort((a, b) => (a.pathname < b.pathname ? -1 : 1))
-        const latest = known[known.length - 1]
-        if (latest) {
-          const res = await fetch(latest.url, { cache: "no-store" })
-          if (res.ok) return (await res.json()) as SiteData
-        }
-        // no versions yet: this store was last written before versions existed
+      const pointerUrl = await find(SITE_PATH, true)
+      const pointer = pointerUrl ? await fetchJson(pointerUrl) : null
+      if (!fresh) return pointer
+      // the pointer may be a minute behind: walk forward through the saves made since
+      let rev = Number.isSafeInteger(pointer?.rev) ? (pointer!.rev as number) : 0
+      let latestUrl: string | null = null
+      for (let i = 0; i < MAX_AHEAD; ++i) {
+        const url = await find(revisionPath(rev + 1))
+        if (!url) break
+        latestUrl = url
+        ++rev
       }
-      return readPointer()
+      return latestUrl ? ((await fetchJson(latestUrl)) ?? pointer) : pointer
     },
     async writeSite(data) {
       const { put, del } = await sdk()
       const body = JSON.stringify(data)
-      const version = await put(versionPath(data.updatedAt), body, {
-        access: "public",
-        allowOverwrite: true,
-        contentType: "application/json",
-      })
+      const path = revisionPath(data.rev)
+      try {
+        // without allowOverwrite this fails if the number is taken: two saves can never both win it
+        await put(path, body, { access: "public", contentType: "application/json" })
+      } catch (e) {
+        if (await find(path).catch(() => null)) throw new StaleWriteError()
+        throw e
+      }
       // the pointer is what visitors read; a minute of staleness is fine for them
       await put(SITE_PATH, body, {
         access: "public",
@@ -91,12 +111,9 @@ function blobStorage(): Storage {
         contentType: "application/json",
         cacheControlMaxAge: 60,
       })
-      known.push({ pathname: version.pathname, url: version.url })
-      const old = known.slice(0, Math.max(0, known.length - KEEP_VERSIONS))
-      if (old.length) {
-        known = known.slice(old.length)
-        await del(old.map((v) => v.url)).catch((e) => console.error("could not prune old versions", e))
-      }
+      // older saves are kept for a while as backups; deleting costs nothing and a missing file is not an error
+      if (data.rev > KEEP_REVISIONS)
+        await del(revisionPath(data.rev - KEEP_REVISIONS)).catch((e) => console.error("could not prune", e))
     },
     async putImage(name, body, contentType) {
       const { put } = await sdk()
@@ -122,18 +139,21 @@ function localStorage(): Storage {
   const dir = process.env.DATA_DIR ?? ".data"
   const fs = () => import("node:fs/promises")
   const types: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" }
+  const read = async (): Promise<SiteData | null> => {
+    const { readFile } = await fs()
+    try {
+      return JSON.parse(await readFile(`${dir}/site.json`, "utf8")) as SiteData
+    } catch {
+      return null
+    }
+  }
   return {
     kind: "local",
-    async readSite() {
-      const { readFile } = await fs()
-      try {
-        return JSON.parse(await readFile(`${dir}/site.json`, "utf8")) as SiteData
-      } catch {
-        return null
-      }
-    },
+    readSite: read,
     async writeSite(data) {
       const { mkdir, writeFile } = await fs()
+      const current = await read()
+      if (current && Number.isSafeInteger(current.rev) && current.rev >= data.rev) throw new StaleWriteError()
       await mkdir(dir, { recursive: true })
       await writeFile(`${dir}/site.json`, JSON.stringify(data, null, 2))
     },

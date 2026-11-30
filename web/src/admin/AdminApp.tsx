@@ -86,6 +86,10 @@ export default function AdminApp() {
     return () => window.removeEventListener("beforeunload", warn)
   }, [dirty])
 
+  /** Leaving the panel drops what has not been saved, a newly uploaded painting included: ask first. */
+  const mayLeave = () =>
+    !dirty || window.confirm("Kaydedilmemiş değişiklikler var. Kaydetmeden çıkarsanız kaybolur. Yine de çıkılsın mı?")
+
   // Changes are applied to the latest document straight away (not inside a state updater), so
   // handlers can read e.target.value safely and several changes in one tick build on each other.
   const put = (doc: SiteData) => {
@@ -99,14 +103,6 @@ export default function AdminApp() {
     put(draft)
     setDirty(true)
   }
-  /** Applies a change to the document as it is now (not as it was when an upload began) and saves it. */
-  const saveWith = (change: (draft: SiteData) => void) => {
-    if (!latest.current) return Promise.resolve(false)
-    const draft = clone(latest.current)
-    change(draft)
-    return save(draft)
-  }
-
   /** Resolves to whether the document was saved. */
   const save = async (doc: SiteData | null = latest.current): Promise<boolean> => {
     if (!doc) return false
@@ -149,10 +145,14 @@ export default function AdminApp() {
         <h1>Yönetim</h1>
         <div className="actions">
           <GalleryQr />
-          <a className="button paper" href={href()}>
+          <a className="button paper" href={href()} onClick={(e) => !mayLeave() && e.preventDefault()}>
             Siteyi gör
           </a>
-          <button type="button" className="button paper" onClick={() => admin.logout().then(() => setState("login"))}>
+          <button
+            type="button"
+            className="button paper"
+            onClick={() => mayLeave() && admin.logout().then(() => setState("login"))}
+          >
             Çıkış
           </button>
         </div>
@@ -182,13 +182,9 @@ export default function AdminApp() {
               </button>
             ))}
           </div>
-          {tab === "resimler" && (
-            <Paintings site={site} update={update} onEdit={setEditing} onUploaded={saveWith} onError={setError} />
-          )}
+          {tab === "resimler" && <Paintings site={site} update={update} onEdit={setEditing} onError={setError} />}
           {tab === "anasayfa" && <Featured site={site} update={update} />}
-          {tab === "seriler" && (
-            <SeriesTab site={site} update={update} onEdit={setEditing} onUploaded={saveWith} onError={setError} />
-          )}
+          {tab === "seriler" && <SeriesTab site={site} update={update} onEdit={setEditing} onError={setError} />}
           {tab === "yazilar" && <Texts site={site} update={update} />}
         </>
       )}
@@ -316,7 +312,7 @@ function addToSeries(doc: SiteData, seriesId: string, paintingId: string) {
 interface UploadProps {
   site: SiteData
   onEdit: (id: string) => void
-  onUploaded: (change: (draft: SiteData) => void) => Promise<boolean>
+  update: Update
   onError: (m: string) => void
 }
 
@@ -332,7 +328,7 @@ function uploadFailure(e: unknown, uploading: boolean): string {
 }
 
 /** Resize, upload and save a new painting, then open it for editing. `place` can file it somewhere first. */
-function useUpload({ onEdit, onUploaded, onError }: Omit<UploadProps, "site">) {
+function useUpload({ onEdit, update, onError }: Omit<UploadProps, "site">) {
   const [progress, setProgress] = useState("")
   const run = async (file: File, place?: (doc: SiteData, painting: Painting) => void) => {
     onError("")
@@ -361,14 +357,13 @@ function useUpload({ onEdit, onUploaded, onError }: Omit<UploadProps, "site">) {
         aspect: prepared.aspect,
         images,
       }
-      // saved straight away so an uploaded photo is never lost or left orphaned
-      setProgress("Kaydediliyor…")
-      const saved = await onUploaded((doc) => {
+      // Not saved yet: the painting is saved together with its name, by "Kaydet". Saving here as well
+      // would spend the storage's small monthly allowance of writes twice for every painting.
+      update((doc) => {
         doc.paintings.unshift(painting)
         place?.(doc, painting)
       })
-      // a failed save has already put its own message on screen
-      if (saved) onEdit(id)
+      onEdit(id)
     } catch (e) {
       onError(uploadFailure(e, uploading))
     } finally {

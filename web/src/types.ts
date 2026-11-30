@@ -51,6 +51,8 @@ export interface Exhibition {
 export interface SiteData {
   version: 1
   updatedAt: string
+  /** counts the saves: every save stores the document under the next number (0 = never saved this way) */
+  rev: number
   /** array order is gallery order */
   paintings: Painting[]
   series: Series[]

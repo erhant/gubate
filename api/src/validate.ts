@@ -106,6 +106,7 @@ export function upgradeStored(stored: any): SiteData {
     // a document saved before exhibitions existed gets the one in the seed; once saved, the stored one counts
     exhibition: stored.exhibition ? exhibition(stored.exhibition) : seed.exhibition,
     soldLabel: soldLabel(stored.soldLabel),
+    rev: Number.isSafeInteger(stored.rev) && stored.rev > 0 ? stored.rev : 0,
   }
 }
 
@@ -128,6 +129,8 @@ export function sanitizeSite(input: unknown): SiteData | null {
   return {
     version: 1,
     updatedAt: new Date().toISOString(),
+    // the server numbers the saves itself; whatever the browser sent is ignored
+    rev: 0,
     paintings,
     series,
     featured: (Array.isArray(v.featured) ? v.featured : [])

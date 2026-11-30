@@ -2,7 +2,7 @@ import { Hono } from "hono"
 import { adminConfigured, endSession, isAdmin, passwordMatches, requireAdmin, startSession } from "./auth.js"
 import { devSeed } from "./devSeed.js"
 import { seed } from "./seed.js"
-import { createStorage, safeName, StorageNotConfiguredError } from "./storage.js"
+import { createStorage, safeName, StaleWriteError, StorageNotConfiguredError } from "./storage.js"
 import type { Painting, SiteData } from "./types.js"
 import { sanitizeSite, upgradeStored } from "./validate.js"
 
@@ -16,10 +16,10 @@ const MEMO_MS = 60_000
 
 /**
  * - "cached": whatever this instance has, at most a minute old. For visitors.
- * - "pointer": re-read the public document. For the admin's own browser just after a save.
- * - "fresh": the latest write, guaranteed. For the admin panel, which checks for conflicts.
+ * - "fresh": the latest save. For the admin panel, which checks for conflicts, and for the admin's
+ *   own browser looking at the site just after a save.
  */
-async function loadSite(mode: "cached" | "pointer" | "fresh" = "cached"): Promise<SiteData> {
+async function loadSite(mode: "cached" | "fresh" = "cached"): Promise<SiteData> {
   if (mode === "cached" && memo && Date.now() - memo.at < MEMO_MS) return memo.data
   const stored = await storage.readSite(mode === "fresh")
   // older documents are brought to the current shape on read; local development starts with placeholders
@@ -42,9 +42,9 @@ const api = new Hono()
 /** Public: everything the site needs, without hidden paintings. */
 api.get("/site", async (c) => {
   // The admin's browser asks for the version it just saved (?v=<updatedAt>). That address is new to
-  // the CDN, and here it skips this instance's copy if that copy is older.
+  // the CDN, and here it looks the latest save up if this instance's copy is older.
   const want = c.req.query("v")
-  const site = await loadSite(want && (!memo || memo.data.updatedAt < want) ? "pointer" : "cached")
+  const site = await loadSite(want && (!memo || memo.data.updatedAt < want) ? "fresh" : "cached")
   const visible = new Set(site.paintings.filter(isPublic).map((p) => p.id))
   c.header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=60")
   return c.json({
@@ -81,13 +81,20 @@ api.get("/admin/site", requireAdmin, async (c) => {
 
 /** Admin: replaces the whole document. Images that are no longer referenced are deleted. */
 api.put("/admin/site", requireAdmin, async (c) => {
-  const next = sanitizeSite(await c.req.json().catch(() => null))
-  if (!next) return c.json({ error: "invalid_document" }, 400)
+  const sent = sanitizeSite(await c.req.json().catch(() => null))
+  if (!sent) return c.json({ error: "invalid_document" }, 400)
   const prev = await loadSite("fresh")
   // refuse to save over a newer version (for example the panel left open in two tabs)
   const base = c.req.header("x-base-updated-at")
   if (base && base !== prev.updatedAt) return c.json({ error: "stale", updatedAt: prev.updatedAt }, 409)
-  await storage.writeSite(next)
+  const next = { ...sent, rev: prev.rev + 1 }
+  try {
+    await storage.writeSite(next)
+  } catch (e) {
+    // the same refusal, for two saves that arrive at the same moment
+    if (e instanceof StaleWriteError) return c.json({ error: "stale" }, 409)
+    throw e
+  }
   memo = { at: Date.now(), data: next }
   lastWritten = next
   const kept = new Set(next.paintings.flatMap(imageUrls))
