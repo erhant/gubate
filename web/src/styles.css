@@ -572,6 +572,11 @@ a.chip {
 .about-text h1 {
   color: var(--ink);
 }
+.portrait {
+  width: min(100%, 320px);
+  height: auto;
+  box-shadow: 0 16px 40px rgba(22, 22, 26, 0.18);
+}
 .lead {
   font-family: var(--display);
   font-size: 1.45rem;

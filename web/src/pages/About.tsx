@@ -6,6 +6,7 @@ export function About({ site }: { site: SiteData }) {
     <div className="about">
       <div className="about-text">
         <h1>Hakkında</h1>
+        <img className="portrait" src="/portre.jpg" alt="Gülçin Balta Tezcan" width={900} height={900} />
         {about.lead && <p className="lead">{about.lead}</p>}
         {about.paragraphs.map((p, i) => (
           <p key={i}>{p}</p>
