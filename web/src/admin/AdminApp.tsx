@@ -86,7 +86,7 @@ export default function AdminApp() {
     return () => window.removeEventListener("beforeunload", warn)
   }, [dirty])
 
-  /** Leaving the panel drops what has not been saved, a newly uploaded painting included: ask first. */
+  /** Leaving the panel drops what has not been saved: ask first. */
   const mayLeave = () =>
     !dirty || window.confirm("Kaydedilmemiş değişiklikler var. Kaydetmeden çıkarsanız kaybolur. Yine de çıkılsın mı?")
 
@@ -103,6 +103,14 @@ export default function AdminApp() {
     put(draft)
     setDirty(true)
   }
+  /** Applies a change to the document as it is now (not as it was when an upload began) and saves it. */
+  const saveWith = (change: (draft: SiteData) => void) => {
+    if (!latest.current) return Promise.resolve(false)
+    const draft = clone(latest.current)
+    change(draft)
+    return save(draft)
+  }
+
   /** Resolves to whether the document was saved. */
   const save = async (doc: SiteData | null = latest.current): Promise<boolean> => {
     if (!doc) return false
@@ -182,9 +190,13 @@ export default function AdminApp() {
               </button>
             ))}
           </div>
-          {tab === "resimler" && <Paintings site={site} update={update} onEdit={setEditing} onError={setError} />}
+          {tab === "resimler" && (
+            <Paintings site={site} update={update} onEdit={setEditing} onUploaded={saveWith} onError={setError} />
+          )}
           {tab === "anasayfa" && <Featured site={site} update={update} />}
-          {tab === "seriler" && <SeriesTab site={site} update={update} onEdit={setEditing} onError={setError} />}
+          {tab === "seriler" && (
+            <SeriesTab site={site} update={update} onEdit={setEditing} onUploaded={saveWith} onError={setError} />
+          )}
           {tab === "yazilar" && <Texts site={site} update={update} />}
         </>
       )}
@@ -312,7 +324,7 @@ function addToSeries(doc: SiteData, seriesId: string, paintingId: string) {
 interface UploadProps {
   site: SiteData
   onEdit: (id: string) => void
-  update: Update
+  onUploaded: (change: (draft: SiteData) => void) => Promise<boolean>
   onError: (m: string) => void
 }
 
@@ -328,7 +340,7 @@ function uploadFailure(e: unknown, uploading: boolean): string {
 }
 
 /** Resize, upload and save a new painting, then open it for editing. `place` can file it somewhere first. */
-function useUpload({ onEdit, update, onError }: Omit<UploadProps, "site">) {
+function useUpload({ onEdit, onUploaded, onError }: Omit<UploadProps, "site">) {
   const [progress, setProgress] = useState("")
   const run = async (file: File, place?: (doc: SiteData, painting: Painting) => void) => {
     onError("")
@@ -357,13 +369,14 @@ function useUpload({ onEdit, update, onError }: Omit<UploadProps, "site">) {
         aspect: prepared.aspect,
         images,
       }
-      // Not saved yet: the painting is saved together with its name, by "Kaydet". Saving here as well
-      // would spend the storage's small monthly allowance of writes twice for every painting.
-      update((doc) => {
+      // saved straight away so an uploaded photo is never lost or left orphaned
+      setProgress("Kaydediliyor…")
+      const saved = await onUploaded((doc) => {
         doc.paintings.unshift(painting)
         place?.(doc, painting)
       })
-      onEdit(id)
+      // a failed save has already put its own message on screen
+      if (saved) onEdit(id)
     } catch (e) {
       onError(uploadFailure(e, uploading))
     } finally {
