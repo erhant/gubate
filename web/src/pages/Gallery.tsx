@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { setInk } from "../ink/InkBackground"
 import { href } from "../router"
 import type { Painting, SiteData } from "../types"
-import { details, SoldBadge } from "./shared"
+import { details, SoldBadge, srcSet } from "./shared"
 
 /** What the gallery is showing: everything, or one series in its own order. */
 export type GalleryFilter = { kind: "all" } | { kind: "series"; id: string }
@@ -18,23 +18,30 @@ const fold = (s: string) =>
 // kept while the page is open, so the results are still there after looking at one painting and coming back
 let remembered = ""
 
-/** One, two or three columns depending on how wide the gallery is. */
-function useColumnCount() {
+/** One, two or three columns depending on how wide the gallery is, and how wide one of them is. */
+function useColumns() {
   const ref = useRef<HTMLDivElement>(null)
   // The first guess comes from the window and the real width is measured before anything is painted.
   // Starting with three narrow columns on a phone would put every painting close to the screen for
   // a moment, and the browser would then download all of them instead of only the ones in view.
   const [count, setCount] = useState(() => (window.innerWidth < 560 ? 1 : window.innerWidth < 1100 ? 2 : 3))
+  // in steps of 10 px, so that dragging the window does not keep asking for different picture sizes
+  const [width, setWidth] = useState(() => Math.ceil(window.innerWidth / count / 10) * 10)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    const measure = () => setCount(el.clientWidth < 520 ? 1 : el.clientWidth < 860 ? 2 : 3)
+    const measure = () => {
+      const columns = el.clientWidth < 520 ? 1 : el.clientWidth < 860 ? 2 : 3
+      setCount(columns)
+      const gap = parseFloat(getComputedStyle(el).columnGap) || 0
+      setWidth(Math.ceil((el.clientWidth - gap * (columns - 1)) / columns / 10) * 10)
+    }
     measure()
     const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  return [ref, count] as const
+  return [ref, count, width] as const
 }
 
 /**
@@ -55,7 +62,7 @@ function distribute(paintings: Painting[], count: number): Painting[][] {
 }
 
 export function Gallery({ site, filter }: { site: SiteData; filter: GalleryFilter }) {
-  const [gridRef, columnCount] = useColumnCount()
+  const [gridRef, columnCount, columnWidth] = useColumns()
   const byId = new Map(site.paintings.map((p) => [p.id, p]))
   // only offer series that have at least one visible painting
   const series = site.series.filter((s) => s.paintingIds.some((id) => byId.has(id)))
@@ -172,6 +179,10 @@ export function Gallery({ site, filter }: { site: SiteData; filter: GalleryFilte
               >
                 <img
                   src={p.images.small}
+                  // A tall painting's small file is narrow, and stretched over a column it looks soft.
+                  // The browser takes the next size up when the column and the screen call for it.
+                  srcSet={srcSet(p, "medium")}
+                  sizes={`${columnWidth}px`}
                   alt={p.title}
                   loading="lazy"
                   decoding="async"

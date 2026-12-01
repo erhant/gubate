@@ -13,10 +13,11 @@ const LONG_SIDE = { small: 640, medium: 1400, large: 2600 } as const
 /**
  * The three sizes of a painting for the browser to choose from, so a phone does not download
  * the picture meant for a large screen. Each entry needs the picture's width, which is the
- * longer side for a wide painting and less than that for a tall one.
+ * longer side for a wide painting and less than that for a tall one. `upTo` leaves the largest
+ * size out, for places where a painting is never shown big.
  */
-export function srcSet(p: Painting): string {
-  return (["small", "medium", "large"] as const)
+export function srcSet(p: Painting, upTo: "medium" | "large" = "large"): string {
+  return (upTo === "large" ? (["small", "medium", "large"] as const) : (["small", "medium"] as const))
     .map((size) => `${p.images[size]} ${Math.round(LONG_SIDE[size] * Math.min(1, p.aspect))}w`)
     .join(", ")
 }
