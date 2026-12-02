@@ -3,7 +3,7 @@
 /** The address QR codes point to, so a code made on a preview or local copy still opens the real site. */
 export const SITE_URL = "https://gubate.com"
 
-export const ADDRESS = "Şehit Erdoğan İban Sokak No 20, Akal Sitesi C Blok Daire 1, Akatlar, Beşiktaş, İstanbul 34335"
+export const ADDRESS = "Şehit Erdoğan İban Sokak No 20, Akal Sitesi C Blok Daire 1, Akatlar, Beşiktaş, İstanbul"
 
 // The map is searched by street and district only: block and flat numbers confuse the geocoder.
 const MAP_QUERY = encodeURIComponent("Şehit Erdoğan İban Sokak No 20, Akatlar, Beşiktaş, İstanbul")
