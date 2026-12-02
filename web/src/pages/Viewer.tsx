@@ -3,6 +3,7 @@ import { setInk } from "../ink/InkBackground"
 import { go, href } from "../router"
 import type { Painting, SiteData } from "../types"
 import { details, SeriesLine, SoldBadge, srcSet } from "./shared"
+import { sorted } from "./sort"
 
 /** The painting may be 78% of the window tall; this is the width that goes with that height. */
 const widthAtFullHeight = (p: Painting) => `${(78 * p.aspect).toFixed(1)}vh`
@@ -24,9 +25,10 @@ export function Viewer({ site, id, seriesId }: { site: SiteData; id: string; ser
   const byId = new Map(site.paintings.map((p) => [p.id, p]))
   // a series that does not exist, or does not hold this painting, is ignored
   const series = site.series.find((s) => s.id === seriesId && s.paintingIds.includes(id))
-  const list = series
-    ? series.paintingIds.map((pid) => byId.get(pid)).filter((p): p is Painting => !!p)
-    : site.paintings
+  // in the order the visitor chose in the gallery, so the next painting here is the next one there
+  const list = sorted(
+    series ? series.paintingIds.map((pid) => byId.get(pid)).filter((p): p is Painting => !!p) : site.paintings
+  )
   const index = list.findIndex((p) => p.id === id)
   const painting = list[index]
   const count = list.length

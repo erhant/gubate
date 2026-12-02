@@ -3,6 +3,7 @@ import { setInk } from "../ink/InkBackground"
 import { href } from "../router"
 import type { Painting, SiteData } from "../types"
 import { details, SoldBadge, srcSet } from "./shared"
+import { chooseSort, currentSort, sorted, SORTS, type Sort } from "./sort"
 
 /** What the gallery is showing: everything, or one series in its own order. */
 export type GalleryFilter = { kind: "all" } | { kind: "series"; id: string }
@@ -73,6 +74,27 @@ export function Gallery({ site, filter }: { site: SiteData; filter: GalleryFilte
   if (filter.kind === "series")
     shown = (current?.paintingIds ?? []).map((id) => byId.get(id)).filter((p): p is Painting => !!p)
 
+  const [sort, setSort] = useState(currentSort)
+  shown = sorted(shown, sort)
+  const [sorting, setSorting] = useState(false)
+  const sortRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!sorting) return
+    // like any menu, it closes when something else is tapped or Esc is pressed
+    const onDown = (e: PointerEvent) => {
+      if (!sortRef.current?.contains(e.target as Node)) setSorting(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSorting(false)
+    }
+    document.addEventListener("pointerdown", onDown)
+    document.addEventListener("keydown", onKey)
+    return () => {
+      document.removeEventListener("pointerdown", onDown)
+      document.removeEventListener("keydown", onKey)
+    }
+  }, [sorting])
+
   const [query, setQuery] = useState(remembered)
   const [searching, setSearching] = useState(remembered !== "")
   const search = (value: string) => {
@@ -109,9 +131,53 @@ export function Gallery({ site, filter }: { site: SiteData; filter: GalleryFilte
               {series.map((s) => chip(s.name, href("seri", s.id), filter.kind === "series" && filter.id === s.id))}
             </nav>
           )}
+          <div className="sort" ref={sortRef}>
+            <button
+              type="button"
+              className="chip icon-chip"
+              aria-label="Sırala"
+              aria-haspopup="true"
+              aria-expanded={sorting}
+              // stays dark while the paintings are in an order the visitor chose
+              aria-pressed={sorting || sort !== "own"}
+              onClick={() => setSorting(!sorting)}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+                <path
+                  d="M4 7h16M4 12h11M4 17h6"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+            {/* floats over the paintings like the search box, and goes away once something is chosen */}
+            {sorting && (
+              <div className="sort-menu">
+                {SORTS.map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    className="sort-option"
+                    aria-pressed={sort === o.value}
+                    onClick={() => {
+                      // the one already chosen is taken back: the paintings return to the painter's order
+                      const next: Sort = sort === o.value ? "own" : o.value
+                      chooseSort(next)
+                      setSort(next)
+                      setSorting(false)
+                    }}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <button
             type="button"
-            className="chip search-toggle"
+            className="chip icon-chip"
             aria-label="Resim ara"
             aria-expanded={searching}
             aria-pressed={searching}

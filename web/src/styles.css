@@ -449,12 +449,44 @@ a.chip {
   background: var(--ink);
   color: var(--paper);
 }
-.search-toggle {
+.icon-chip {
   width: 44px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+/* The order of the paintings: a button, and a small menu that floats where the search box does,
+   at the right edge under the heading. Hung from the button itself, it could run off a narrow screen. */
+.sort-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: 0 10px 28px rgba(22, 22, 26, 0.22);
+}
+.sort-option {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sort-option + .sort-option {
+  border-top: 1px solid var(--rule);
+}
+.sort-option[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
 }
 .gallery-head {
   position: relative;
