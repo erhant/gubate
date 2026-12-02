@@ -121,21 +121,25 @@ p {
 .footer {
   margin-top: auto;
   padding-top: 96px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
   font-size: 0.82rem;
   color: var(--muted);
 }
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  text-decoration: none;
-  font-family: var(--display);
-  font-size: 1.6rem;
+  display: block;
+}
+.logo {
+  display: block;
+  width: 150px;
+  height: auto;
 }
 .seal {
   flex: none;
-  width: 46px;
-  height: 46px;
+  width: 34px;
+  height: 34px;
   color: var(--seal);
 }
 .rail-links {
@@ -181,6 +185,9 @@ p {
     justify-content: space-between;
     gap: 12px;
     padding: 16px;
+  }
+  .logo {
+    width: 124px;
   }
   .rail-links {
     flex-direction: row;

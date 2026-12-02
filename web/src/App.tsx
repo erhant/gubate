@@ -53,8 +53,7 @@ export function App() {
         <div className="shell">
           <nav className="rail" aria-label="Ana menü">
             <a className="brand" href={href()}>
-              <Seal />
-              <span>Gubate</span>
+              <img className="logo" src="/gubate-logo.svg" alt="Gubate" width={517} height={213} />
             </a>
             <div className="rail-links">
               {NAV.map((n) => (
@@ -78,7 +77,11 @@ export function App() {
             {site && page === "galeri" && route[1] && <Viewer site={site} id={route[1]} />}
             {site && page === "hakkinda" && <About site={site} />}
             {site && page === "iletisim" && <Contact site={site} />}
-            <footer className="footer">© {new Date().getFullYear()} Gülçin Balta Tezcan · Tüm hakları saklıdır.</footer>
+            <footer className="footer">
+              <span>© {new Date().getFullYear()} Gülçin Balta Tezcan · Tüm hakları saklıdır.</span>
+              {/* her name seal, tucked into the corner for those who look */}
+              <Seal />
+            </footer>
           </main>
         </div>
       )}
