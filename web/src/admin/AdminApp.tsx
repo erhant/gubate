@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { admin, ApiError } from "../api"
 import { announced } from "../exhibition"
 import { InkPreview, setInk } from "../ink/InkBackground"
@@ -62,6 +62,20 @@ export default function AdminApp() {
   const [error, setError] = useState("")
   const [tab, setTab] = useState<Tab>("resimler")
   const [editing, setEditing] = useState<string | null>(null)
+  // which series are unfolded on the "Seriler" tab; kept here so they are still open after editing a painting
+  const [openSeries, setOpenSeries] = useState<string[]>([])
+  /** how far down the list was when a painting was opened from it */
+  const listScroll = useRef(0)
+  const edit = (id: string) => {
+    // an upload opens its painting while another may already be open: the place in the list is the one to keep
+    if (!editing) listScroll.current = window.scrollY
+    setEditing(id)
+  }
+  // The painting's page starts at its top, and going back returns the list to where it was left.
+  // Done before the browser paints, so the list never shows from its top first.
+  useLayoutEffect(() => {
+    window.scrollTo(0, editing ? 0 : listScroll.current)
+  }, [editing])
   const latest = useRef<SiteData | null>(null)
   // read at the moment of saving: an upload that started before another save must not send the older value
   const base = useRef("")
@@ -197,11 +211,19 @@ export default function AdminApp() {
             ))}
           </div>
           {tab === "resimler" && (
-            <Paintings site={site} update={update} onEdit={setEditing} onUploaded={saveWith} onError={setError} />
+            <Paintings site={site} update={update} onEdit={edit} onUploaded={saveWith} onError={setError} />
           )}
           {tab === "anasayfa" && <Featured site={site} update={update} />}
           {tab === "seriler" && (
-            <SeriesTab site={site} update={update} onEdit={setEditing} onUploaded={saveWith} onError={setError} />
+            <SeriesTab
+              site={site}
+              update={update}
+              open={openSeries}
+              setOpen={setOpenSeries}
+              onEdit={edit}
+              onUploaded={saveWith}
+              onError={setError}
+            />
           )}
           {tab === "yazilar" && <Texts site={site} saved={saved} update={update} />}
           {tab === "sozluk" && <GlossaryEditor site={site} saved={saved} update={update} />}
@@ -926,8 +948,8 @@ function Featured({ site, update }: { site: SiteData; update: Update }) {
   )
 }
 
-function SeriesTab(props: UploadProps & { update: Update }) {
-  const { site, update, onEdit } = props
+function SeriesTab(props: UploadProps & { update: Update; open: string[]; setOpen: (ids: string[]) => void }) {
+  const { site, update, onEdit, open, setOpen } = props
   const upload = useUpload(props)
   const [uploadingTo, setUploadingTo] = useState("")
   const [name, setName] = useState("")
@@ -937,7 +959,10 @@ function SeriesTab(props: UploadProps & { update: Update }) {
     e.preventDefault()
     const trimmed = name.trim()
     if (!trimmed) return
-    update((d) => d.series.push({ id: newId(slug(trimmed) || "seri"), name: trimmed, paintingIds: [] }))
+    const id = newId(slug(trimmed) || "seri")
+    update((d) => d.series.push({ id, name: trimmed, paintingIds: [] }))
+    // a new series is unfolded, ready for its paintings
+    setOpen([...open, id])
     setName("")
   }
   const edit = (id: string, change: (s: Series) => void) =>
@@ -950,102 +975,120 @@ function SeriesTab(props: UploadProps & { update: Update }) {
     <section className="stack">
       <p className="muted">
         Seri, kendi sırası olan bir resim dizisidir ve galeride ayrı bir başlık olarak görünür. Bir resim tek bir seride
-        olur. Seriye eklenen isimsiz resim seri adını ve sırasını alır (örnek: “Kuşlar 2”).
+        olur. Seriye eklenen isimsiz resim seri adını ve sırasını alır (örnek: “Kuşlar 2”). Bir serinin resimlerini
+        görmek için adına dokunun.
       </p>
       {site.series.map((s) => {
         const others = site.paintings.filter((p) => !s.paintingIds.includes(p.id))
+        const isOpen = open.includes(s.id)
         return (
-          <div key={s.id} className="panel form">
-            <Field id={`series-name-${s.id}`} label="Seri adı">
-              <input
-                id={`series-name-${s.id}`}
-                value={s.name}
-                onChange={(e) => {
-                  const value = e.target.value
-                  edit(s.id, (x) => (x.name = value))
-                }}
-              />
-            </Field>
-            <ul className="rows">
-              {s.paintingIds.map((id, i) => {
-                const p = byId.get(id)
-                if (!p) return null
-                return (
-                  <li key={id} className="row">
-                    <img src={p.images.small} alt="" loading="lazy" decoding="async" />
-                    <div className="row-text">
-                      <Title painting={p} prefix={`${i + 1}. `} />
-                    </div>
-                    <div className="row-actions">
-                      <button
-                        type="button"
-                        className="icon"
-                        aria-label={`${nameOf(p)} yukarı taşı`}
-                        disabled={i === 0}
-                        onClick={() => edit(s.id, (x) => move(x.paintingIds, i, i - 1))}
-                      >
-                        ↑
-                      </button>
-                      <button
-                        type="button"
-                        className="icon"
-                        aria-label={`${nameOf(p)} aşağı taşı`}
-                        disabled={i === s.paintingIds.length - 1}
-                        onClick={() => edit(s.id, (x) => move(x.paintingIds, i, i + 1))}
-                      >
-                        ↓
-                      </button>
-                      <button
-                        type="button"
-                        className="button paper"
-                        onClick={() => edit(s.id, (x) => (x.paintingIds = x.paintingIds.filter((y) => y !== id)))}
-                      >
-                        Çıkar
-                      </button>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-            {others.length > 0 && (
-              <Field id={`series-add-${s.id}`} label="Var olan bir resmi bu seriye taşı">
-                <select
-                  id={`series-add-${s.id}`}
-                  value=""
-                  onChange={(e) => {
-                    const id = e.target.value
-                    if (id) update((d) => addToSeries(d, s.id, id))
-                  }}
-                >
-                  <option value="">Resim seçin…</option>
-                  {others.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {nameOf(p)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            <UploadButton
-              id={`series-upload-${s.id}`}
-              label="+ Bu seriye yeni resim yükle"
-              progress={uploadingTo === s.id ? upload.progress : ""}
-              onFile={(file) => {
-                setUploadingTo(s.id)
-                upload.run(file, (doc, painting) => addToSeries(doc, s.id, painting.id))
-              }}
-            />
+          <div key={s.id} className="panel form snug">
             <button
               type="button"
-              className="button paper"
-              onClick={() => update((d) => (d.series = d.series.filter((x) => x.id !== s.id)))}
+              className="fold"
+              aria-expanded={isOpen}
+              onClick={() => setOpen(isOpen ? open.filter((id) => id !== s.id) : [...open, s.id])}
             >
-              Seriyi sil (resimler silinmez)
+              <span className="fold-name">{s.name.trim() || "(İsimsiz seri)"}</span>
+              <span className="muted small">{s.paintingIds.length} resim</span>
+              <svg className="fold-mark" viewBox="0 0 12 8" width="14" height="10" aria-hidden="true">
+                <path d="M1 1.5 6 6.5 11 1.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
+              </svg>
             </button>
+            {isOpen && (
+              <>
+                <Field id={`series-name-${s.id}`} label="Seri adı">
+                  <input
+                    id={`series-name-${s.id}`}
+                    value={s.name}
+                    onChange={(e) => {
+                      const value = e.target.value
+                      edit(s.id, (x) => (x.name = value))
+                    }}
+                  />
+                </Field>
+                <ul className="rows">
+                  {s.paintingIds.map((id, i) => {
+                    const p = byId.get(id)
+                    if (!p) return null
+                    return (
+                      <li key={id} className="row">
+                        <img src={p.images.small} alt="" loading="lazy" decoding="async" />
+                        <div className="row-text">
+                          <Title painting={p} prefix={`${i + 1}. `} />
+                        </div>
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="icon"
+                            aria-label={`${nameOf(p)} yukarı taşı`}
+                            disabled={i === 0}
+                            onClick={() => edit(s.id, (x) => move(x.paintingIds, i, i - 1))}
+                          >
+                            ↑
+                          </button>
+                          <button
+                            type="button"
+                            className="icon"
+                            aria-label={`${nameOf(p)} aşağı taşı`}
+                            disabled={i === s.paintingIds.length - 1}
+                            onClick={() => edit(s.id, (x) => move(x.paintingIds, i, i + 1))}
+                          >
+                            ↓
+                          </button>
+                          <button
+                            type="button"
+                            className="button paper"
+                            onClick={() => edit(s.id, (x) => (x.paintingIds = x.paintingIds.filter((y) => y !== id)))}
+                          >
+                            Çıkar
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+                {others.length > 0 && (
+                  <Field id={`series-add-${s.id}`} label="Var olan bir resmi bu seriye taşı">
+                    <select
+                      id={`series-add-${s.id}`}
+                      value=""
+                      onChange={(e) => {
+                        const id = e.target.value
+                        if (id) update((d) => addToSeries(d, s.id, id))
+                      }}
+                    >
+                      <option value="">Resim seçin…</option>
+                      {others.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {nameOf(p)}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                <UploadButton
+                  id={`series-upload-${s.id}`}
+                  label="+ Bu seriye yeni resim yükle"
+                  progress={uploadingTo === s.id ? upload.progress : ""}
+                  onFile={(file) => {
+                    setUploadingTo(s.id)
+                    upload.run(file, (doc, painting) => addToSeries(doc, s.id, painting.id))
+                  }}
+                />
+                <button
+                  type="button"
+                  className="button paper"
+                  onClick={() => update((d) => (d.series = d.series.filter((x) => x.id !== s.id)))}
+                >
+                  Seriyi sil (resimler silinmez)
+                </button>
+              </>
+            )}
           </div>
         )
       })}
-      <form className="form inline" onSubmit={add}>
+      <form className="form inline snug" onSubmit={add}>
         <Field id="series-new" label="Yeni seri">
           <input id="series-new" value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
