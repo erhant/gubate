@@ -67,6 +67,8 @@ export interface SiteData {
   /** painting ids shown on the welcome page, in order */
   featured: string[]
   exhibition: Exhibition
+  /** the paragraph under the heading of the home page; empty = no paragraph */
+  homeText: string
   /** what visitors read on a painting that is marked as sold, e.g. "Yeni Evinde" */
   soldLabel: string
   about: {

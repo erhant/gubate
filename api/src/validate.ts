@@ -92,6 +92,8 @@ function exhibition(v: any): Exhibition {
 
 /** A sold painting always carries some label, so an empty one falls back to the one in the seed. */
 const soldLabel = (v: unknown): string => str(v, 40).trim() || seed.soldLabel
+/** A document from before this text could be edited gets the one in the seed. Emptied on purpose, it stays empty. */
+const homeText = (v: unknown): string => (typeof v === "string" ? str(v, 600).trim() : seed.homeText)
 
 /** Exhibitions and works in order of year, oldest first. Rows without a year come last, in the order they were in. */
 function timelineOf(v: unknown): TimelineEntry[] {
@@ -123,6 +125,7 @@ export function upgradeStored(stored: any): SiteData {
     series: seriesOf(stored, new Set(paintings.map((p: any) => p.id))),
     // a document saved before exhibitions existed gets the one in the seed; once saved, the stored one counts
     exhibition: stored.exhibition ? exhibition(stored.exhibition) : seed.exhibition,
+    homeText: homeText(stored.homeText),
     soldLabel: soldLabel(stored.soldLabel),
     // a document saved before the glossary existed simply has no words yet
     glossary: glossaryOf(stored.glossary),
@@ -153,6 +156,7 @@ export function sanitizeSite(input: unknown): SiteData | null {
       .filter((id: unknown) => typeof id === "string" && seen.has(id))
       .slice(0, 12),
     exhibition: exhibition(v.exhibition),
+    homeText: homeText(v.homeText),
     soldLabel: soldLabel(v.soldLabel),
     about: {
       lead: str(about.lead, 400),

@@ -50,10 +50,7 @@ export function Home({ site }: { site: SiteData }) {
               {show.note.trim() && <p className="exhibition-note">{show.note}</p>}
             </div>
           )}
-          <p className="lede">
-            Gubate, ressam Gülçin Balta Tezcan tarafından mürekkep ve suluboya ile yapılan resimlerin evi. Her resim
-            birkaç fırça darbesiyle başlar. Kâğıdın boş kalan yeri de resmin parçasıdır.
-          </p>
+          {site.homeText.trim() && <p className="lede">{site.homeText}</p>}
           <div className="actions">
             <a className="button primary" href={href("galeri")}>
               Galeriyi gez

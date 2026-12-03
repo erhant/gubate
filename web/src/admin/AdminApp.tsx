@@ -825,6 +825,22 @@ function Featured({ site, update }: { site: SiteData; update: Update }) {
   const notShown = site.paintings.length - eligible.length
   return (
     <section className="stack">
+      <div className="panel form snug">
+        <h2>Ana sayfa yazısı</h2>
+        <Field
+          id="home-text"
+          label="Başlığın altındaki yazı"
+          hint="Ana sayfada, büyük başlığın hemen altında görünür. Boş bırakırsanız yazı gösterilmez."
+        >
+          <textarea
+            id="home-text"
+            rows={4}
+            maxLength={600}
+            value={site.homeText}
+            onChange={(e) => update((d) => (d.homeText = e.target.value))}
+          />
+        </Field>
+      </div>
       <ExhibitionPanel site={site} update={update} />
       <h2>Resimler</h2>
       <p className="muted">Ana sayfada sırayla gösterilecek resimler. Beş resim önerilir.</p>

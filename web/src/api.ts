@@ -1,3 +1,4 @@
+import { HOME_TEXT } from "./site"
 import type { SiteData } from "./types"
 
 async function json<T>(res: Response): Promise<T> {
@@ -37,7 +38,11 @@ const rememberRev = (site: SiteData): SiteData => {
 }
 
 // An answer cached before a part of the document existed lacks that part for a minute or two after a release.
-const complete = (site: SiteData): SiteData => ({ ...site, glossary: site.glossary ?? [] })
+const complete = (site: SiteData): SiteData => ({
+  ...site,
+  glossary: site.glossary ?? [],
+  homeText: site.homeText ?? HOME_TEXT,
+})
 
 export const getSite = () => {
   const rev = savedRev()

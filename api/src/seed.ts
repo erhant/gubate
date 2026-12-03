@@ -21,9 +21,11 @@ export const seed: SiteData = {
     place: "",
     note: "Sizleri de aramızda görmekten mutluluk duyarız.",
   },
+  homeText:
+    "Gubate Sanat Gelişim, Gülçin Balta Tezcan'ın çalışma atölyesidir. Atölyede halen çeşitli tekniklerle resim ve Cut-Out Canlandırma Film çalışmaları yapmaktadır.",
   soldLabel: "Yeni Evinde",
   about: {
-    lead: "Gubate Sanat Gelişim, Gülçin Balta Tezcan'ın çalışma atölyesidir. Atölyede halen çeşitli tekniklerle resim ve Cut-Out Canlandırma Film çalışmaları yapmaktadır.",
+    lead: "Gülçin Balta Tezcan emekli bir ressam ve sanat eğitimcisi. Bugün fırçasını sumi-e için kullanıyor.",
     paragraphs: [
       "1982'de Gazi Yüksek Öğretmen Okulu Resim-İş Eğitimi Grafik Bölümü'nden mezun oldu. Grafik ajanslarında ve Karadeniz Ereğli Anadolu Lisesi'nde resim öğretmeni olarak çalıştı. Hacettepe Üniversitesi Güzel Sanatlar Fakültesi'nde yüksek lisansını, 1991'de de doktorasını tamamladı.",
       "1988'de Marmara Üniversitesi Güzel Sanatlar Fakültesi Sinema-TV Bölümü'ne geçti. Canlandırma Film Bölümü'nü kurdu ve bölüm başkanlığını yürüttü. Üniversitelerde resim, temel sanat, grafik ve canlandırma film dersleri verdi.",
