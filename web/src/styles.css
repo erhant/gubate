@@ -962,6 +962,21 @@ input[type="checkbox"] {
 .glossary-row-head .icon {
   flex: 0 0 44px;
 }
+/* which paintings the panel lists */
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.chip-count {
+  margin-left: 4px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
 /* the numbers at the top of the panel */
 .summary-panel {
   display: flex;

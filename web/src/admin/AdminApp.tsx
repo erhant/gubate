@@ -62,6 +62,8 @@ export default function AdminApp() {
   const [error, setError] = useState("")
   const [tab, setTab] = useState<Tab>("resimler")
   const [editing, setEditing] = useState<string | null>(null)
+  // which paintings the "Resimler" tab lists; kept here so the list is the same after editing one of them
+  const [filter, setFilter] = useState<PaintingFilter>("all")
   // which series are unfolded on the "Seriler" tab; kept here so they are still open after editing a painting
   const [openSeries, setOpenSeries] = useState<string[]>([])
   /** how far down the list was when a painting was opened from it */
@@ -211,7 +213,15 @@ export default function AdminApp() {
             ))}
           </div>
           {tab === "resimler" && (
-            <Paintings site={site} update={update} onEdit={edit} onUploaded={saveWith} onError={setError} />
+            <Paintings
+              site={site}
+              update={update}
+              filter={filter}
+              setFilter={setFilter}
+              onEdit={edit}
+              onUploaded={saveWith}
+              onError={setError}
+            />
           )}
           {tab === "anasayfa" && <Featured site={site} update={update} />}
           {tab === "seriler" && (
@@ -473,51 +483,109 @@ function Summary({ site }: { site: SiteData }) {
   )
 }
 
-function Paintings(props: UploadProps & { update: Update }) {
-  const { site, update, onEdit } = props
+/** The paintings that still need something done, and the other groups worth looking at on their own. */
+type PaintingFilter = "all" | "untitled" | "loose" | "incomplete" | "hidden" | "sold"
+
+const FILTERS: { key: PaintingFilter; label: string; about: string }[] = [
+  { key: "all", label: "Tümü", about: "" },
+  { key: "untitled", label: "İsimsiz", about: "Adı yazılmamış resimler. Adı olmayan resim sitede görünmez." },
+  { key: "loose", label: "Serisiz", about: "Hiçbir seride olmayan resimler." },
+  { key: "incomplete", label: "Bilgisi eksik", about: "Boyutu, yılı ya da tekniği yazılmamış resimler." },
+  { key: "hidden", label: "Gizli", about: "Gizli olarak işaretlenmiş resimler." },
+  { key: "sold", label: "Satılan", about: "Satıldı olarak işaretlenmiş resimler." },
+]
+
+function matcher(site: SiteData): Record<PaintingFilter, (p: Painting) => boolean> {
+  const inSeries = new Set(site.series.flatMap((s) => s.paintingIds))
+  return {
+    all: () => true,
+    untitled: isUntitled,
+    loose: (p) => !inSeries.has(p.id),
+    incomplete: (p) => p.widthCm === null || p.heightCm === null || p.year === null || p.technique.trim() === "",
+    hidden: (p) => p.hidden,
+    sold: (p) => p.sold,
+  }
+}
+
+function Paintings(
+  props: UploadProps & { update: Update; filter: PaintingFilter; setFilter: (f: PaintingFilter) => void }
+) {
+  const { site, update, onEdit, filter, setFilter } = props
   const upload = useUpload(props)
+  const matches = matcher(site)
+  const filtered = filter !== "all"
+  const current = FILTERS.find((f) => f.key === filter)!
 
   return (
     <section className="stack">
       <Summary site={site} />
       <UploadButton id="add-painting" label="+ Resim ekle" progress={upload.progress} onFile={(f) => upload.run(f)} />
+      <div className="filter">
+        <div className="chips" role="group" aria-label="Hangi resimler gösterilsin">
+          {FILTERS.map((f) => {
+            const n = site.paintings.filter(matches[f.key]).length
+            return (
+              <button
+                key={f.key}
+                type="button"
+                className="chip"
+                aria-pressed={filter === f.key}
+                // nothing to show: only the one that is chosen stays usable, so it can be left
+                disabled={n === 0 && filter !== f.key}
+                onClick={() => setFilter(filter === f.key ? "all" : f.key)}
+              >
+                {f.label} <span className="chip-count">{n}</span>
+              </button>
+            )
+          })}
+        </div>
+        {filtered && <p className="muted small">{current.about} Sıralama okları yalnızca “Tümü” seçiliyken görünür.</p>}
+      </div>
+      {filtered && !site.paintings.some(matches[filter]) && <p className="muted">Bu gruba giren resim kalmadı.</p>}
       <ul className="rows">
-        {site.paintings.map((p, i) => (
-          <li key={p.id} className="row">
-            <img src={p.images.small} alt="" loading="lazy" decoding="async" />
-            <div className="row-text">
-              <Title painting={p} />
-              <span className="row-badges">
-                {isUntitled(p) && <span className="badge quiet">Sitede görünmez</span>}
-                {p.hidden && <span className="badge quiet">Gizli</span>}
-                {p.sold && <span className="badge">Satıldı</span>}
-              </span>
-            </div>
-            <div className="row-actions">
-              <button
-                type="button"
-                className="icon"
-                aria-label={`${nameOf(p)} yukarı taşı`}
-                disabled={i === 0}
-                onClick={() => update((d) => move(d.paintings, i, i - 1))}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="icon"
-                aria-label={`${nameOf(p)} aşağı taşı`}
-                disabled={i === site.paintings.length - 1}
-                onClick={() => update((d) => move(d.paintings, i, i + 1))}
-              >
-                ↓
-              </button>
-              <button type="button" className="button paper" onClick={() => onEdit(p.id)}>
-                Düzenle
-              </button>
-            </div>
-          </li>
-        ))}
+        {site.paintings.map((p, i) =>
+          !matches[filter](p) ? null : (
+            <li key={p.id} className="row">
+              <img src={p.images.small} alt="" loading="lazy" decoding="async" />
+              <div className="row-text">
+                <Title painting={p} />
+                <span className="row-badges">
+                  {isUntitled(p) && <span className="badge quiet">Sitede görünmez</span>}
+                  {p.hidden && <span className="badge quiet">Gizli</span>}
+                  {p.sold && <span className="badge">Satıldı</span>}
+                </span>
+              </div>
+              <div className="row-actions">
+                {/* the arrows change the order of the whole gallery, which only the whole list shows */}
+                {!filtered && (
+                  <>
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label={`${nameOf(p)} yukarı taşı`}
+                      disabled={i === 0}
+                      onClick={() => update((d) => move(d.paintings, i, i - 1))}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label={`${nameOf(p)} aşağı taşı`}
+                      disabled={i === site.paintings.length - 1}
+                      onClick={() => update((d) => move(d.paintings, i, i + 1))}
+                    >
+                      ↓
+                    </button>
+                  </>
+                )}
+                <button type="button" className="button paper" onClick={() => onEdit(p.id)}>
+                  Düzenle
+                </button>
+              </div>
+            </li>
+          )
+        )}
       </ul>
     </section>
   )
