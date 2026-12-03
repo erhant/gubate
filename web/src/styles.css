@@ -522,6 +522,8 @@ a.chip {
   font-family: var(--display);
   font-size: 1.25rem;
   line-height: 1.2;
+  /* the details belong to the title: they sit closer to it than the title does to the picture */
+  margin-bottom: -6px;
 }
 
 /* ---- painting view */
