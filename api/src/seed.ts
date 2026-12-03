@@ -71,6 +71,7 @@ export const seed: SiteData = {
       },
     ],
   },
+  glossary: [],
   contact: {
     email: "gulcinbaltatezcan@gmail.com",
     phone: "+90 532 242 77 48",

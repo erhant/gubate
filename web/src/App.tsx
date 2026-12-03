@@ -4,6 +4,7 @@ import { InkBackground, setInk } from "./ink/InkBackground"
 import { About } from "./pages/About"
 import { Contact } from "./pages/Contact"
 import { Gallery } from "./pages/Gallery"
+import { Glossary } from "./pages/Glossary"
 import { Home } from "./pages/Home"
 import { Viewer } from "./pages/Viewer"
 import { href, useRoute } from "./router"
@@ -17,6 +18,7 @@ const NAV = [
   { key: "", label: "Ana sayfa" },
   { key: "galeri", label: "Galeri" },
   { key: "hakkinda", label: "Hakkında" },
+  { key: "sozluk", label: "Sözlük" },
   { key: "iletisim", label: "İletişim" },
 ]
 
@@ -56,7 +58,8 @@ export function App() {
               <img className="logo" src="/gubate-logo.svg" alt="Gubate" width={517} height={213} />
             </a>
             <div className="rail-links">
-              {NAV.map((n) => (
+              {/* the glossary is only offered once it has a word in it */}
+              {NAV.filter((n) => n.key !== "sozluk" || (site?.glossary.length ?? 0) > 0).map((n) => (
                 <a
                   key={n.key}
                   href={n.key ? href(n.key) : href()}
@@ -76,6 +79,7 @@ export function App() {
             {site && inSeries && route[2] && <Viewer site={site} id={route[2]} seriesId={route[1]} />}
             {site && page === "galeri" && route[1] && <Viewer site={site} id={route[1]} />}
             {site && page === "hakkinda" && <About site={site} />}
+            {site && page === "sozluk" && <Glossary site={site} />}
             {site && page === "iletisim" && <Contact site={site} />}
             <footer className="footer">
               <span>© {new Date().getFullYear()} Gülçin Balta Tezcan · Tüm hakları saklıdır.</span>

@@ -28,8 +28,16 @@ export interface Series {
 }
 
 export interface TimelineEntry {
+  /** digits only, or empty; the list is kept in order of year */
   year: string
   text: string
+}
+
+/** A word explained on the glossary page ("Sözlük"). */
+export interface GlossaryEntry {
+  term: string
+  /** free text; line breaks are kept */
+  description: string
 }
 
 /** An exhibition announced on the home page. It is shown from the moment it is filled in until its last day. */
@@ -66,6 +74,8 @@ export interface SiteData {
     paragraphs: string[]
     timeline: TimelineEntry[]
   }
+  /** kept in alphabetical order; the page is only offered to visitors when there is at least one word */
+  glossary: GlossaryEntry[]
   contact: {
     email: string
     phone: string

@@ -654,6 +654,33 @@ a.chip {
   color: var(--seal);
   font-variant-numeric: tabular-nums;
 }
+/* ---- glossary */
+.glossary {
+  max-width: 42em;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.glossary dl {
+  margin: 0;
+}
+.glossary-entry {
+  padding: 18px 0;
+  border-top: 1px solid var(--rule);
+}
+.glossary dt {
+  color: var(--seal);
+  font-size: 1.1rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.glossary dd {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  /* the line breaks she typed are kept */
+  white-space: pre-line;
+}
 .contact-text {
   flex: 1 1 300px;
   min-width: 0;
@@ -877,6 +904,51 @@ input[type="checkbox"] {
 }
 .timeline-row {
   flex-wrap: nowrap;
+}
+/* a row of a list that is new or changed and not saved yet: it is easy to find after it has moved to its place */
+.row.unsaved {
+  border-left: 4px solid var(--seal);
+  padding-left: 7px;
+  background: rgba(179, 38, 30, 0.07);
+}
+.glossary-row {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+.glossary-row-head {
+  display: flex;
+  gap: 12px;
+}
+/* the numbers at the top of the panel */
+.summary-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+}
+.summary div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.summary dt {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.summary dd {
+  margin: 0;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.summary + .summary {
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
 }
 .icon {
   width: 44px;

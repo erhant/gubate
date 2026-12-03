@@ -1,5 +1,5 @@
 import { seed } from "./seed.js"
-import type { Exhibition, Painting, Series, SiteData, TimelineEntry } from "./types.js"
+import type { Exhibition, GlossaryEntry, Painting, Series, SiteData, TimelineEntry } from "./types.js"
 
 const HEX = /^#[0-9a-fA-F]{6}$/
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/
@@ -93,6 +93,25 @@ function exhibition(v: any): Exhibition {
 /** A sold painting always carries some label, so an empty one falls back to the one in the seed. */
 const soldLabel = (v: unknown): string => str(v, 40).trim() || seed.soldLabel
 
+/** Exhibitions and works in order of year, oldest first. Rows without a year come last, in the order they were in. */
+function timelineOf(v: unknown): TimelineEntry[] {
+  const year = (t: TimelineEntry) => (t.year ? Number(t.year) : Infinity)
+  return (Array.isArray(v) ? v : [])
+    .slice(0, 200)
+    .map((t: any) => ({ year: str(t?.year, 40).replace(/\D/g, "").slice(0, 4), text: str(t?.text, 400) }))
+    .filter((t: TimelineEntry) => t.text.trim())
+    .sort((a, b) => year(a) - year(b))
+}
+
+/** The words of the glossary, in alphabetical order by Turkish rules. */
+function glossaryOf(v: unknown): GlossaryEntry[] {
+  return (Array.isArray(v) ? v : [])
+    .slice(0, 300)
+    .map((e: any) => ({ term: str(e?.term, 80).trim(), description: str(e?.description, 2000).trim() }))
+    .filter((e: GlossaryEntry) => e.term)
+    .sort((a, b) => a.term.localeCompare(b.term, "tr"))
+}
+
 /** Brings a document read from storage to the current shape without otherwise changing it. */
 export function upgradeStored(stored: any): SiteData {
   const { groups: _groups, ...rest } = stored
@@ -106,6 +125,8 @@ export function upgradeStored(stored: any): SiteData {
     // a document saved before exhibitions existed gets the one in the seed; once saved, the stored one counts
     exhibition: stored.exhibition ? exhibition(stored.exhibition) : seed.exhibition,
     soldLabel: soldLabel(stored.soldLabel),
+    // a document saved before the glossary existed simply has no words yet
+    glossary: glossaryOf(stored.glossary),
     rev: Number.isSafeInteger(stored.rev) && stored.rev > 0 ? stored.rev : 0,
   }
 }
@@ -122,10 +143,6 @@ export function sanitizeSite(input: unknown): SiteData | null {
   const series = seriesOf(v, seen)
   const about = v.about ?? {}
   const contact = v.contact ?? {}
-  const timeline: TimelineEntry[] = (Array.isArray(about.timeline) ? about.timeline : [])
-    .slice(0, 200)
-    .map((t: any) => ({ year: str(t?.year, 12), text: str(t?.text, 400) }))
-    .filter((t: TimelineEntry) => t.text)
   return {
     version: 1,
     updatedAt: new Date().toISOString(),
@@ -144,8 +161,9 @@ export function sanitizeSite(input: unknown): SiteData | null {
         .slice(0, 20)
         .map((p: unknown) => str(p, 3000))
         .filter(Boolean),
-      timeline,
+      timeline: timelineOf(about.timeline),
     },
+    glossary: glossaryOf(v.glossary),
     contact: {
       email: str(contact.email, 200),
       phone: str(contact.phone, 40),

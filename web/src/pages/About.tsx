@@ -1,3 +1,4 @@
+import { byYear, inOrder } from "../order"
 import type { SiteData } from "../types"
 
 export function About({ site }: { site: SiteData }) {
@@ -16,7 +17,7 @@ export function About({ site }: { site: SiteData }) {
         <section className="timeline" aria-labelledby="timeline-title">
           <h2 id="timeline-title">Sergiler ve çalışmalar</h2>
           <ol>
-            {about.timeline.map((t, i) => (
+            {inOrder(about.timeline, byYear).map((t, i) => (
               <li key={i}>
                 <span className="year">{t.year}</span>
                 <span>{t.text}</span>

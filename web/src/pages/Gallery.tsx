@@ -223,11 +223,7 @@ export function Gallery({ site, filter }: { site: SiteData; filter: GalleryFilte
           </div>
         )}
       </header>
-      {current && (
-        <p className="muted">
-          {current.name} serisi · {inFilter} resim
-        </p>
-      )}
+      {current && <p className="muted">{current.name} serisi</p>}
       {inFilter === 0 && <p className="muted">Henüz bir resim yok.</p>}
       <div className="grid" ref={gridRef}>
         {distribute(shown, columnCount).map((column, i) => (

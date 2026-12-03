@@ -6,8 +6,9 @@ import { href } from "../router"
 import type { Exhibition, Painting, Series, SiteData } from "../types"
 import { GalleryQr } from "./GalleryQr"
 import { ImageDecodeError, prepareImage, suggestFromUrl } from "./imageTools"
+import { GlossaryEditor, TimelineEditor } from "./Lists"
 
-type Tab = "resimler" | "anasayfa" | "seriler" | "yazilar"
+type Tab = "resimler" | "anasayfa" | "seriler" | "yazilar" | "sozluk"
 type Update = (change: (draft: SiteData) => void) => void
 
 const TABS: { key: Tab; label: string }[] = [
@@ -15,6 +16,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "anasayfa", label: "Ana sayfa" },
   { key: "seriler", label: "Seriler" },
   { key: "yazilar", label: "Yazılar" },
+  { key: "sozluk", label: "Sözlük" },
 ]
 
 const TR: Record<string, string> = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u" }
@@ -53,6 +55,8 @@ function message(e: unknown): string {
 export default function AdminApp() {
   const [state, setState] = useState<"loading" | "unconfigured" | "login" | "ready">("loading")
   const [site, setSite] = useState<SiteData | null>(null)
+  // the document as it is stored, to tell which rows of a list have not been saved yet
+  const [saved, setSaved] = useState<SiteData | null>(null)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
@@ -65,6 +69,7 @@ export default function AdminApp() {
   const load = async () => {
     const data = await admin.getSite()
     put(data)
+    setSaved(data)
     base.current = data.updatedAt
     setDirty(false)
     setState("ready")
@@ -119,9 +124,10 @@ export default function AdminApp() {
     // keep the document on screen even if saving fails, so nothing she did is lost
     put(doc)
     try {
-      const saved = await admin.saveSite(doc, base.current)
-      put(saved)
-      base.current = saved.updatedAt
+      const stored = await admin.saveSite(doc, base.current)
+      put(stored)
+      setSaved(stored)
+      base.current = stored.updatedAt
       setDirty(false)
       return true
     } catch (e) {
@@ -144,7 +150,7 @@ export default function AdminApp() {
       </div>
     )
   if (state === "login") return <Login onDone={() => load().catch((e) => setError(message(e)))} />
-  if (!site) return null
+  if (!site || !saved) return null
 
   const painting = editing ? site.paintings.find((p) => p.id === editing) : undefined
   return (
@@ -197,7 +203,8 @@ export default function AdminApp() {
           {tab === "seriler" && (
             <SeriesTab site={site} update={update} onEdit={setEditing} onUploaded={saveWith} onError={setError} />
           )}
-          {tab === "yazilar" && <Texts site={site} update={update} />}
+          {tab === "yazilar" && <Texts site={site} saved={saved} update={update} />}
+          {tab === "sozluk" && <GlossaryEditor site={site} saved={saved} update={update} />}
         </>
       )}
 
@@ -409,12 +416,48 @@ function UploadButton(props: { id: string; label: string; progress: string; onFi
   )
 }
 
+/** How many paintings there are, and how many in each series. Visitors are not shown these numbers. */
+function Summary({ site }: { site: SiteData }) {
+  const all = site.paintings
+  const count = (test: (p: Painting) => boolean) => all.filter(test).length
+  const inSeries = new Set(site.series.flatMap((s) => s.paintingIds))
+  const facts: [string, number][] = [
+    ["Toplam resim", all.length],
+    ["Sitede görünen", count((p) => !p.hidden && !isUntitled(p))],
+    ["Gizli", count((p) => p.hidden)],
+    ["İsimsiz", count(isUntitled)],
+    ["Satılan", count((p) => p.sold)],
+  ]
+  const perSeries: [string, number][] = [
+    ...site.series.map((s): [string, number] => [s.name, s.paintingIds.length]),
+    ["Serisiz", count((p) => !inSeries.has(p.id))],
+  ]
+  const list = (label: string, items: [string, number][]) => (
+    <dl className="summary" aria-label={label}>
+      {items.map(([name, n], i) => (
+        <div key={i}>
+          <dt>{name}</dt>
+          <dd>{n}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+  return (
+    <div className="panel summary-panel">
+      <h2>Özet</h2>
+      {list("Resimler", facts)}
+      {site.series.length > 0 && list("Seriler", perSeries)}
+    </div>
+  )
+}
+
 function Paintings(props: UploadProps & { update: Update }) {
   const { site, update, onEdit } = props
   const upload = useUpload(props)
 
   return (
     <section className="stack">
+      <Summary site={site} />
       <UploadButton id="add-painting" label="+ Resim ekle" progress={upload.progress} onFile={(f) => upload.run(f)} />
       <ul className="rows">
         {site.paintings.map((p, i) => (
@@ -998,7 +1041,7 @@ function SeriesTab(props: UploadProps & { update: Update }) {
   )
 }
 
-function Texts({ site, update }: { site: SiteData; update: Update }) {
+function Texts({ site, saved, update }: { site: SiteData; saved: SiteData; update: Update }) {
   const { about, contact } = site
   // paragraphs are edited as one text box, separated by blank lines
   const [body, setBody] = useState(about.paragraphs.join("\n\n"))
@@ -1033,49 +1076,7 @@ function Texts({ site, update }: { site: SiteData; update: Update }) {
         </Field>
       </div>
 
-      <div className="panel form">
-        <h2>Sergiler ve çalışmalar</h2>
-        <ul className="rows">
-          {about.timeline.map((t, i) => (
-            <li key={i} className="row timeline-row">
-              <label className="visually-hidden" htmlFor={`tl-year-${i}`}>
-                Yıl
-              </label>
-              <input
-                id={`tl-year-${i}`}
-                className="year-input"
-                inputMode="numeric"
-                value={t.year}
-                onChange={(e) => update((d) => (d.about.timeline[i]!.year = e.target.value))}
-              />
-              <label className="visually-hidden" htmlFor={`tl-text-${i}`}>
-                Açıklama
-              </label>
-              <input
-                id={`tl-text-${i}`}
-                className="row-input"
-                value={t.text}
-                onChange={(e) => update((d) => (d.about.timeline[i]!.text = e.target.value))}
-              />
-              <button
-                type="button"
-                className="icon"
-                aria-label="Satırı sil"
-                onClick={() => update((d) => d.about.timeline.splice(i, 1))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-        <button
-          type="button"
-          className="button paper"
-          onClick={() => update((d) => d.about.timeline.push({ year: "", text: "Yeni satır" }))}
-        >
-          + Satır ekle
-        </button>
-      </div>
+      <TimelineEditor site={site} saved={saved} update={update} />
 
       <div className="panel form">
         <h2>Satılan resimler</h2>

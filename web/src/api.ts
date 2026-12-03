@@ -36,9 +36,14 @@ const rememberRev = (site: SiteData): SiteData => {
   return site
 }
 
+// An answer cached before a part of the document existed lacks that part for a minute or two after a release.
+const complete = (site: SiteData): SiteData => ({ ...site, glossary: site.glossary ?? [] })
+
 export const getSite = () => {
   const rev = savedRev()
-  return fetch(rev ? `/api/site?v=${encodeURIComponent(rev)}` : "/api/site").then((r) => json<SiteData>(r))
+  return fetch(rev ? `/api/site?v=${encodeURIComponent(rev)}` : "/api/site")
+    .then((r) => json<SiteData>(r))
+    .then(complete)
 }
 
 export const admin = {
@@ -50,7 +55,10 @@ export const admin = {
       body: JSON.stringify({ password }),
     }).then((r) => json<{ ok: true }>(r)),
   logout: () => fetch("/api/admin/logout", { method: "POST" }).then((r) => json<{ ok: true }>(r)),
-  getSite: () => fetch("/api/admin/site").then((r) => json<SiteData>(r)),
+  getSite: () =>
+    fetch("/api/admin/site")
+      .then((r) => json<SiteData>(r))
+      .then(complete),
   saveSite: (site: SiteData, baseUpdatedAt: string) =>
     fetch("/api/admin/site", {
       method: "PUT",
@@ -58,6 +66,7 @@ export const admin = {
       body: JSON.stringify(site),
     })
       .then((r) => json<SiteData>(r))
+      .then(complete)
       .then(rememberRev),
   upload: (name: string, blob: Blob) =>
     fetch(`/api/admin/upload?name=${encodeURIComponent(name)}`, {
