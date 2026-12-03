@@ -74,7 +74,7 @@ export interface SiteData {
     paragraphs: string[]
     timeline: TimelineEntry[]
   }
-  /** kept in alphabetical order; the page is only offered to visitors when there is at least one word */
+  /** array order is the order on the page; the page is only offered to visitors when there is at least one word */
   glossary: GlossaryEntry[]
   contact: {
     email: string

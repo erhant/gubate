@@ -1,9 +1,8 @@
-import { byTerm, inOrder } from "../order"
 import type { SiteData } from "../types"
 
-/** The words the painter explains, in alphabetical order. */
+/** The words the painter explains, in the order she put them. */
 export function Glossary({ site }: { site: SiteData }) {
-  const entries = inOrder(site.glossary, byTerm)
+  const entries = site.glossary
   return (
     <div className="glossary">
       <h1>Sözlük</h1>

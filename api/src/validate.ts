@@ -103,13 +103,12 @@ function timelineOf(v: unknown): TimelineEntry[] {
     .sort((a, b) => year(a) - year(b))
 }
 
-/** The words of the glossary, in alphabetical order by Turkish rules. */
+/** The words of the glossary, in the order the painter put them. */
 function glossaryOf(v: unknown): GlossaryEntry[] {
   return (Array.isArray(v) ? v : [])
     .slice(0, 300)
     .map((e: any) => ({ term: str(e?.term, 80).trim(), description: str(e?.description, 2000).trim() }))
     .filter((e: GlossaryEntry) => e.term)
-    .sort((a, b) => a.term.localeCompare(b.term, "tr"))
 }
 
 /** Brings a document read from storage to the current shape without otherwise changing it. */

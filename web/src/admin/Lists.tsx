@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { byTerm, byYear, order } from "../order"
+import { byYear, order } from "../order"
 import type { SiteData } from "../types"
 
 type Update = (change: (draft: SiteData) => void) => void
@@ -111,16 +111,16 @@ export function TimelineEditor({ site, saved, update }: Props) {
   )
 }
 
-/** "Sözlük": words and what they mean, kept in alphabetical order. A row takes its place when its word box is left. */
+/** "Sözlük": words and what they mean, in the order she gives them with the arrows. */
 export function GlossaryEditor({ site, saved, update }: Props) {
   const rows = site.glossary
   const [keys, setKeys] = useRowKeys(rows.length)
   const known = new Set(saved.glossary.map((e) => `${e.term}\n${e.description}`))
   const isNew = rows.map((e) => !known.has(`${e.term}\n${e.description}`))
 
-  const sort = () => {
-    const places = order(rows, byTerm)
-    if (places.every((from, to) => from === to)) return
+  const move = (from: number, to: number) => {
+    const places = rows.map((_, i) => i)
+    places.splice(to, 0, ...places.splice(from, 1))
     update((d) => (d.glossary = places.map((i) => d.glossary[i]!)))
     setKeys(places.map((i) => keys[i]!))
   }
@@ -128,51 +128,71 @@ export function GlossaryEditor({ site, saved, update }: Props) {
   return (
     <section className="stack">
       <p className="muted">
-        Buraya yazdığınız sözcükler sitede “Sözlük” sayfasında, alfabe sırasıyla görünür. Hiç sözcük yokken sayfa menüde
-        yer almaz.
+        Buraya yazdığınız sözcükler sitede “Sözlük” sayfasında, buradaki sırayla görünür. Sırayı oklarla
+        değiştirebilirsiniz. Hiç sözcük yokken sayfa menüde yer almaz.
         {isNew.some(Boolean) && ` ${NOT_SAVED}`}
       </p>
       <ul className="rows">
-        {rows.map((e, i) => (
-          <li key={keys[i]} className={isNew[i] ? "row glossary-row unsaved" : "row glossary-row"}>
-            <div className="glossary-row-head">
-              <label className="visually-hidden" htmlFor={`gl-term-${keys[i]}`}>
-                Sözcük
+        {rows.map((e, i) => {
+          const name = e.term.trim() || "Sözcüğü"
+          return (
+            <li key={keys[i]} className={isNew[i] ? "row glossary-row unsaved" : "row glossary-row"}>
+              <div className="glossary-row-head">
+                <label className="visually-hidden" htmlFor={`gl-term-${keys[i]}`}>
+                  Sözcük
+                </label>
+                <input
+                  id={`gl-term-${keys[i]}`}
+                  className="row-input"
+                  maxLength={80}
+                  placeholder="Sözcük"
+                  value={e.term}
+                  onChange={(ev) => update((d) => (d.glossary[i]!.term = ev.target.value))}
+                />
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={`${name} yukarı taşı`}
+                  disabled={i === 0}
+                  onClick={() => move(i, i - 1)}
+                >
+                  ↑
+                </button>
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={`${name} aşağı taşı`}
+                  disabled={i === rows.length - 1}
+                  onClick={() => move(i, i + 1)}
+                >
+                  ↓
+                </button>
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label={`${name} sil`}
+                  onClick={() => {
+                    update((d) => d.glossary.splice(i, 1))
+                    setKeys(keys.filter((_, k) => k !== i))
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+              <label className="visually-hidden" htmlFor={`gl-text-${keys[i]}`}>
+                Açıklama
               </label>
-              <input
-                id={`gl-term-${keys[i]}`}
-                className="row-input"
-                maxLength={80}
-                placeholder="Sözcük"
-                value={e.term}
-                onChange={(ev) => update((d) => (d.glossary[i]!.term = ev.target.value))}
-                onBlur={sort}
+              <textarea
+                id={`gl-text-${keys[i]}`}
+                rows={3}
+                maxLength={2000}
+                placeholder="Açıklama"
+                value={e.description}
+                onChange={(ev) => update((d) => (d.glossary[i]!.description = ev.target.value))}
               />
-              <button
-                type="button"
-                className="icon"
-                aria-label="Sözcüğü sil"
-                onClick={() => {
-                  update((d) => d.glossary.splice(i, 1))
-                  setKeys(keys.filter((_, k) => k !== i))
-                }}
-              >
-                ×
-              </button>
-            </div>
-            <label className="visually-hidden" htmlFor={`gl-text-${keys[i]}`}>
-              Açıklama
-            </label>
-            <textarea
-              id={`gl-text-${keys[i]}`}
-              rows={3}
-              maxLength={2000}
-              placeholder="Açıklama"
-              value={e.description}
-              onChange={(ev) => update((d) => (d.glossary[i]!.description = ev.target.value))}
-            />
-          </li>
-        ))}
+            </li>
+          )
+        })}
       </ul>
       <button
         type="button"

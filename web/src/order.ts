@@ -1,7 +1,7 @@
-import type { GlossaryEntry, TimelineEntry } from "./types"
+import type { TimelineEntry } from "./types"
 
-// The orders two lists are kept in. The server puts them in the same order when it saves; the site
-// and the panel sort again so that a list is in order the moment it is edited or read.
+// The order the list of exhibitions and works is kept in. The server puts it in the same order when it
+// saves; the site and the panel sort again so that the list is in order the moment it is edited or read.
 
 const yearOf = (t: TimelineEntry) => {
   const digits = t.year.replace(/\D/g, "")
@@ -12,14 +12,6 @@ export const byYear = (a: TimelineEntry, b: TimelineEntry) => {
   const x = yearOf(a)
   const y = yearOf(b)
   return x === y ? 0 : x < y ? -1 : 1
-}
-
-/** alphabetical by Turkish rules; rows without a word come last */
-export const byTerm = (a: GlossaryEntry, b: GlossaryEntry) => {
-  const x = a.term.trim()
-  const y = b.term.trim()
-  if (!x || !y) return x ? -1 : y ? 1 : 0
-  return x.localeCompare(y, "tr")
 }
 
 /** Where each item goes when the list is put in order: the old positions, in their new order. Equal items stay as they were. */

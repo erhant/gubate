@@ -918,7 +918,15 @@ input[type="checkbox"] {
 }
 .glossary-row-head {
   display: flex;
-  gap: 12px;
+  gap: 8px;
+}
+/* on a phone the word box gives way so that the three buttons beside it stay on the row */
+.glossary-row-head .row-input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.glossary-row-head .icon {
+  flex: 0 0 44px;
 }
 /* the numbers at the top of the panel */
 .summary-panel {
