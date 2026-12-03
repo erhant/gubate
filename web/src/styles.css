@@ -1032,6 +1032,31 @@ input[type="checkbox"] {
   max-height: 50vh;
   box-shadow: 0 16px 40px rgba(22, 22, 26, 0.2);
 }
+/* the picture and the button under it: one target that opens the photo picker */
+.editor-image-pick {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  cursor: pointer;
+}
+.editor-image-pick .editor-image {
+  max-width: 100%;
+}
+.editor-image-pick[aria-disabled="true"] {
+  pointer-events: none;
+}
+.editor-image-pick[aria-disabled="true"] .editor-image {
+  opacity: 0.5;
+}
+.editor-image-hint {
+  align-self: center;
+  max-width: 34em;
+  text-align: center;
+  margin-top: -8px;
+}
 .editor .panel {
   width: 100%;
 }

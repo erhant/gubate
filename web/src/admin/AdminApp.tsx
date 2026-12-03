@@ -194,6 +194,8 @@ export default function AdminApp() {
           painting={painting}
           series={site.series}
           update={update}
+          onUploaded={saveWith}
+          onError={setError}
           onClose={() => setEditing(null)}
         />
       ) : (
@@ -595,13 +597,52 @@ function PaintingEditor({
   painting,
   series,
   update,
+  onUploaded,
+  onError,
   onClose,
 }: {
   painting: Painting
   series: Series[]
   update: Update
   onClose: () => void
-}) {
+} & Pick<UploadProps, "onUploaded" | "onError">) {
+  const [replacing, setReplacing] = useState("")
+  // A new photograph of the same painting: the picture and the colours read from it change, everything
+  // written about it stays. It is saved straight away, like a new upload, and the server then removes
+  // the old files, which is why she is asked first.
+  const replaceImage = async (file: File) => {
+    if (
+      !window.confirm(
+        "Bu resmin fotoğrafı seçtiğiniz fotoğrafla değiştirilecek. Eski fotoğraf silinir ve geri getirilemez. Emin misiniz?"
+      )
+    )
+      return
+    onError("")
+    let uploading = false
+    try {
+      setReplacing("Resim hazırlanıyor…")
+      const prepared = await prepareImage(file)
+      const images = { small: "", medium: "", large: "" }
+      let step = 0
+      uploading = true
+      for (const size of ["small", "medium", "large"] as const) {
+        setReplacing(`Yükleniyor… (${++step}/3)`)
+        images[size] = (await admin.upload(`${painting.id}-${size}.jpg`, prepared[size])).url
+      }
+      setReplacing("Kaydediliyor…")
+      await onUploaded((doc) => {
+        const p = doc.paintings.find((x) => x.id === painting.id)
+        if (!p) return
+        p.images = images
+        p.aspect = prepared.aspect
+        p.palette = prepared.palette
+      })
+    } catch (e) {
+      onError(uploadFailure(e, uploading))
+    } finally {
+      setReplacing("")
+    }
+  }
   const [confirming, setConfirming] = useState(false)
   const [note, setNote] = useState("")
   const [addingSeries, setAddingSeries] = useState(false)
@@ -652,12 +693,33 @@ function PaintingEditor({
       <button type="button" className="button paper" onClick={onClose}>
         ← Resimlere dön
       </button>
-      <img
-        className="editor-image"
-        src={painting.images.medium}
-        alt={painting.title}
-        style={{ aspectRatio: painting.aspect }}
+      <input
+        id="p-image"
+        className="visually-hidden"
+        type="file"
+        accept="image/*"
+        disabled={!!replacing}
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          // cleared so that picking the same photo again still fires a change
+          e.target.value = ""
+          if (file) replaceImage(file)
+        }}
       />
+      {/* the picture itself and the button under it both open the photo picker */}
+      <label htmlFor="p-image" className="editor-image-pick" aria-disabled={!!replacing}>
+        <img
+          className="editor-image"
+          src={painting.images.medium}
+          alt={painting.title}
+          style={{ aspectRatio: painting.aspect }}
+        />
+        <span className="button paper">{replacing || "Resmi değiştir"}</span>
+      </label>
+      <p className="muted small editor-image-hint">
+        Resme ya da düğmeye dokunup yeni bir fotoğraf seçerseniz eskisinin yerine geçer. Arka plan renkleri yeni
+        fotoğraftan alınır. Başlık, seri ve diğer bilgiler değişmez.
+      </p>
       <div className="panel form">
         <Field
           id="p-title"
