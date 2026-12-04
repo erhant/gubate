@@ -18,6 +18,7 @@ const placeholder = (
   heightCm,
   year: 2026,
   sold: n === 3,
+  price: null,
   hidden: false,
   palette: [ground, accent, "#1e1c20"],
   aspect,

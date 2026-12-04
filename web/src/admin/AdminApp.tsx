@@ -323,6 +323,33 @@ function NumberField(props: { id: string; label: string; value: number | null; o
   )
 }
 
+const lira = new Intl.NumberFormat("tr-TR")
+/** "12.500 ₺" */
+const priceOf = (price: number) => `${lira.format(price)} ₺`
+
+/** A price in whole lira. Only digits count; the dots between thousands are written for her as she types. */
+function PriceField(props: { id: string; value: number | null; onValue: (v: number | null) => void }) {
+  return (
+    <Field
+      id={props.id}
+      label="Fiyat (₺)"
+      hint="Yalnızca bu panelde görünür, sitede gösterilmez. Fiyat yazmak istemezseniz boş bırakın."
+    >
+      <input
+        id={props.id}
+        className="price-input"
+        inputMode="numeric"
+        autoComplete="off"
+        value={props.value === null ? "" : lira.format(props.value)}
+        onChange={(e) => {
+          const digits = e.target.value.replace(/\D/g, "").slice(0, 9)
+          props.onValue(digits === "" ? null : Number(digits))
+        }}
+      />
+    </Field>
+  )
+}
+
 /** matches the API: a painting without a title is not shown to visitors */
 const isUntitled = (p: Painting) => p.title.trim() === ""
 /** what the lists show in place of a title that has not been written yet */
@@ -405,6 +432,7 @@ function useUpload({ onEdit, onUploaded, onError }: Omit<UploadProps, "site">) {
         heightCm: null,
         year: null,
         sold: false,
+        price: null,
         hidden: false,
         palette: prepared.palette,
         aspect: prepared.aspect,
@@ -466,7 +494,16 @@ function Summary({ site }: { site: SiteData }) {
     ...site.series.map((s): [string, number] => [s.name, s.paintingIds.length]),
     ["Serisiz", count((p) => !inSeries.has(p.id))],
   ]
-  const list = (label: string, items: [string, number][]) => (
+  // what the paintings with a price add up to, and how much of that has been sold
+  const sum = (test: (p: Painting) => boolean) => all.reduce((t, p) => t + (test(p) ? (p.price ?? 0) : 0), 0)
+  const priced = count((p) => p.price !== null)
+  const prices: [string, number | string][] = [
+    ["Fiyatı yazılı", priced],
+    ["Toplam", priceOf(sum(() => true))],
+    ["Satılan", priceOf(sum((p) => p.sold))],
+    ["Satılmayan", priceOf(sum((p) => !p.sold))],
+  ]
+  const list = (label: string, items: [string, number | string][]) => (
     <dl className="summary" aria-label={label}>
       {items.map(([name, n], i) => (
         <div key={i}>
@@ -481,18 +518,20 @@ function Summary({ site }: { site: SiteData }) {
       <h2>Özet</h2>
       {list("Resimler", facts)}
       {site.series.length > 0 && list("Seriler", perSeries)}
+      {priced > 0 && list("Fiyatlar", prices)}
     </div>
   )
 }
 
 /** The paintings that still need something done, and the other groups worth looking at on their own. */
-type PaintingFilter = "all" | "untitled" | "loose" | "incomplete" | "hidden" | "sold"
+type PaintingFilter = "all" | "untitled" | "loose" | "incomplete" | "unpriced" | "hidden" | "sold"
 
 const FILTERS: { key: PaintingFilter; label: string; about: string }[] = [
   { key: "all", label: "Tümü", about: "" },
   { key: "untitled", label: "İsimsiz", about: "Adı yazılmamış resimler. Adı olmayan resim sitede görünmez." },
   { key: "loose", label: "Serisiz", about: "Hiçbir seride olmayan resimler." },
   { key: "incomplete", label: "Bilgisi eksik", about: "Boyutu, yılı ya da tekniği yazılmamış resimler." },
+  { key: "unpriced", label: "Fiyatsız", about: "Fiyatı yazılmamış resimler." },
   { key: "hidden", label: "Gizli", about: "Gizli olarak işaretlenmiş resimler." },
   { key: "sold", label: "Satılan", about: "Satıldı olarak işaretlenmiş resimler." },
 ]
@@ -504,6 +543,7 @@ function matcher(site: SiteData): Record<PaintingFilter, (p: Painting) => boolea
     untitled: isUntitled,
     loose: (p) => !inSeries.has(p.id),
     incomplete: (p) => p.widthCm === null || p.heightCm === null || p.year === null || p.technique.trim() === "",
+    unpriced: (p) => p.price === null,
     hidden: (p) => p.hidden,
     sold: (p) => p.sold,
   }
@@ -555,6 +595,7 @@ function Paintings(
                   {isUntitled(p) && <span className="badge quiet">Sitede görünmez</span>}
                   {p.hidden && <span className="badge quiet">Gizli</span>}
                   {p.sold && <span className="badge">Satıldı</span>}
+                  {p.price !== null && <span className="badge tag">{priceOf(p.price)}</span>}
                 </span>
               </div>
               <div className="row-actions">
@@ -808,6 +849,7 @@ function PaintingEditor({
           />
           <span>Satıldı</span>
         </label>
+        <PriceField id="p-price" value={painting.price} onValue={(v) => set((p) => (p.price = v))} />
         <label className="switch" htmlFor="p-hidden">
           <input
             id="p-hidden"

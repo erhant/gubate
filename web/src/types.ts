@@ -11,6 +11,8 @@ export interface Painting {
   heightCm: number | null
   year: number | null
   sold: boolean
+  /** in Turkish lira, or null when none is noted. For the admin panel only: never sent to visitors. */
+  price: number | null
   /** hidden paintings are only visible in the admin panel */
   hidden: boolean
   /** [ground, accent 1, accent 2]: drives the ink-wash background */

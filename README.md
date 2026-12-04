@@ -39,6 +39,11 @@ This is built around the Blob allowance. Uploading and listing are "advanced ope
 month on the Hobby plan); looking a file up by name is not. Nothing in the API lists the store. A save
 costs 2 advanced operations and a new painting 5 (three image sizes, then one save).
 
+Prices are for the admin panel only. The API leaves them out of what visitors get, and because the
+Blob store is public they are also kept out of the stored paintings: the document holds them
+encrypted (`api/src/sealed.ts`) under a key made from `SESSION_SECRET`. **Changing `SESSION_SECRET`
+makes the stored prices unreadable**, so note them down first if you ever need to change it.
+
 ## Data model
 
 `api/src/types.ts` defines the document. `web/src/types.ts` is a copy: change both together.

@@ -1,6 +1,7 @@
 import { Hono } from "hono"
 import { adminConfigured, endSession, isAdmin, passwordMatches, requireAdmin, startSession } from "./auth.js"
 import { devSeed } from "./devSeed.js"
+import { seal, unseal } from "./sealed.js"
 import { seed } from "./seed.js"
 import { createStorage, safeName, StaleWriteError, StorageNotConfiguredError } from "./storage.js"
 import type { Painting, SiteData } from "./types.js"
@@ -23,7 +24,7 @@ async function loadSite(mode: "cached" | "fresh" = "cached"): Promise<SiteData> 
   if (mode === "cached" && memo && Date.now() - memo.at < MEMO_MS) return memo.data
   const stored = await storage.readSite(mode === "fresh")
   // older documents are brought to the current shape on read; local development starts with placeholders
-  let data = stored ? upgradeStored(stored) : storage.kind === "local" ? devSeed : seed
+  let data = stored ? await unseal(upgradeStored(stored)) : storage.kind === "local" ? devSeed : seed
   // Storage can lag behind a write. Never step back to something older than what this instance
   // has already written or read.
   if (memo && stored && memo.data.updatedAt > data.updatedAt) data = memo.data
@@ -39,7 +40,7 @@ const imageUrls = (p: Painting) => [p.images.small, p.images.medium, p.images.la
 
 const api = new Hono()
 
-/** Public: everything the site needs, without hidden paintings. */
+/** Public: everything the site needs, without hidden paintings and without prices. */
 api.get("/site", async (c) => {
   // The admin's browser asks for the version it just saved (?v=<updatedAt>). That address is new to
   // the CDN, and here it looks the latest save up if this instance's copy is older.
@@ -49,7 +50,7 @@ api.get("/site", async (c) => {
   c.header("Cache-Control", "public, s-maxage=60, stale-while-revalidate=60")
   return c.json({
     ...site,
-    paintings: site.paintings.filter((p) => visible.has(p.id)),
+    paintings: site.paintings.filter((p) => visible.has(p.id)).map(({ price: _price, ...p }) => p),
     featured: site.featured.filter((id) => visible.has(id)),
     series: site.series.map((s) => ({ ...s, paintingIds: s.paintingIds.filter((id) => visible.has(id)) })),
   })
@@ -89,7 +90,8 @@ api.put("/admin/site", requireAdmin, async (c) => {
   if (base && base !== prev.updatedAt) return c.json({ error: "stale", updatedAt: prev.updatedAt }, 409)
   const next = { ...sent, rev: prev.rev + 1 }
   try {
-    await storage.writeSite(next)
+    // prices are stored encrypted, apart from the paintings
+    await storage.writeSite(await seal(next))
   } catch (e) {
     // the same refusal, for two saves that arrive at the same moment
     if (e instanceof StaleWriteError) return c.json({ error: "stale" }, 409)

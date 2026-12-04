@@ -33,6 +33,7 @@ function painting(v: any): Painting | null {
     heightCm: num(v.heightCm, 1, 1000),
     year: num(v.year, 1900, 2200),
     sold: v.sold === true,
+    price: num(v.price, 0, 1_000_000_000),
     hidden: v.hidden === true,
     palette: [0, 1, 2].map((i) => (HEX.test(pal[i]) ? pal[i].toLowerCase() : "#f4f2ec")) as Painting["palette"],
     aspect: num(v.aspect, 0.1, 10) ?? 1,
@@ -117,7 +118,8 @@ function glossaryOf(v: unknown): GlossaryEntry[] {
 export function upgradeStored(stored: any): SiteData {
   const { groups: _groups, ...rest } = stored
   const paintings = (Array.isArray(stored.paintings) ? stored.paintings : []).map(
-    ({ groupId: _groupId, ...p }: any) => ({ ...p, title: title(p.title) })
+    // no stored painting carries its price (see sealed.ts); one from before prices existed has no such field
+    ({ groupId: _groupId, ...p }: any) => ({ ...p, title: title(p.title), price: num(p.price, 0, 1_000_000_000) })
   )
   return {
     ...rest,
